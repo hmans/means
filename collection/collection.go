@@ -50,6 +50,7 @@ func (c *Collection) App() AppConfig {
 	app := c.app
 	app.Views = slices.Clone(app.Views)
 	for i := range app.Views {
+		app.Views[i].Sort = slices.Clone(app.Views[i].Sort)
 		app.Views[i].Columns = slices.Clone(app.Views[i].Columns)
 	}
 	return app

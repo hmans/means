@@ -26,7 +26,7 @@ func TestDateTimeComparisons(t *testing.T) {
 				}
 				opts := SearchOptions{dateTimeFilters: filters}
 				want := (op == "before" && tc.comparison < 0) || (op == "after" && tc.comparison > 0) || (op == "on_or_before" && tc.comparison <= 0) || (op == "on_or_after" && tc.comparison >= 0)
-				if got := opts.matchesData(map[string]any{"at": tc.value}); got != want {
+				if got := opts.matchesMetadata(map[string]any{"data": map[string]any{"at": tc.value}}); got != want {
 					t.Fatalf("got %v want %v", got, want)
 				}
 			})
@@ -104,5 +104,34 @@ func TestDateTimeSemanticSearch(t *testing.T) {
 	result, err = c.Search(context.Background(), opts)
 	if err != nil || len(result.Documents) != 0 || len(api.inputs) != before {
 		t.Fatalf("empty semantic: %+v %v", result, err)
+	}
+}
+
+func TestDocumentDateTimeFields(t *testing.T) {
+	const cutoff = "2026-10-26T09:00:00Z"
+	for _, field := range []string{"@", "@title", "@@updated_at"} {
+		if _, err := compileDateTimeFilters([]DateTimeFilter{{field, "before", cutoff}}); err == nil {
+			t.Errorf("accepted reserved field %q", field)
+		}
+	}
+	fm := map[string]any{
+		"created_at": "2026-10-26T10:00:00+01:00",
+		"updated_at": "2026-10-27T09:00:00Z",
+		"data":       map[string]any{"created_at": "2025-01-01T00:00:00Z"},
+	}
+	filters, err := compileDateTimeFilters([]DateTimeFilter{
+		{"@created_at", "on_or_before", cutoff}, {"@updated_at", "after", cutoff},
+		{"created_at", "before", cutoff},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := SearchOptions{dateTimeFilters: filters}
+	if !opts.matchesMetadata(fm) {
+		t.Fatal("expected document and data timestamps to match independently")
+	}
+	delete(fm, "created_at")
+	if opts.matchesMetadata(fm) {
+		t.Fatal("missing timestamp fell back to data")
 	}
 }

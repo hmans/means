@@ -25,12 +25,13 @@ these modes are exclusive. Semantic search requires configured embeddings and a
 nonempty query, sends the query to the provider, and skips stale/missing vectors.
 Run embed to refresh vectors. --min-score applies only to semantic search.
 Combine --filter KEY=VALUE, RFC 3339 datetime flags, --view, and --where with AND
-before --limit. --view TITLE applies a MEANS.md app.views filter by exact title;
-unknown titles fail and list available views (info --json shows them).
+before --limit. --view TITLE applies a MEANS.md app.views filter and default order
+by exact title. --sort overrides the view order. Unknown titles fail and list available views (info --json shows them).
 Omit the query to filter only by data. Default limit is 20; 0 returns all.
---sort KEY[,KEY...] (id, title, created_at, updated_at, data.FIELD; - descends) replaces relevance
+--sort KEY[,KEY...] (data fields, @id, @title, @created_at, @updated_at) replaces relevance
 or filename order before --limit, after --min-score; ties keep relevance order for
-ranked searches, else ID. Missing/null values sort last; see list --help.
+ranked searches, else ID. Missing/null values sort last. Use priority for
+data.priority and @title for the document title. See list --help.
 --json includes metadata and excerpts; --with-body adds bodies. Inspect diagnostics
 for malformed/duplicate documents; finding no matches still exits successfully.
 JSON returns documents, diagnostics, has_more; hashes are omitted. Invalid arguments
@@ -48,17 +49,17 @@ and reports failing documents). See docs/guide.md for the language reference.`,
   means search openai --semantic --min-score 0.3 --path ./issues
   means search "deployment timeout" --literal --path ./memory --json
   means search --path ./issues --filter priority=normal --filter type=feature --json
-  means search --after created_at=2026-10-01T00:00:00Z --before created_at=2026-11-01T00:00:00Z --json
+  means search --after @created_at=2026-10-01T00:00:00Z --before @created_at=2026-11-01T00:00:00Z --json
   means search memory --filter 'tags=["important"]' --limit 0 --json
   means search timeout --view "Open work" --path ./issues
-  means search timeout --sort -created_at --path ./memory
+  means search timeout --sort -@created_at --path ./memory
   means search --where 'created_at != nil and date(created_at) > now() - duration("168h")' --json`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if withBody && !opts.json {
 				return fmt.Errorf("--with-body requires --json")
 			}
-			filter, dateTime, err := filters.parse()
+			options, err := filters.parse()
 			if err != nil {
 				return err
 			}
@@ -74,7 +75,9 @@ and reports failing documents). See docs/guide.md for the language reference.`,
 			if cmd.Flags().Changed("min-score") {
 				threshold = &minScore
 			}
-			result, err := c.Search(cmd.Context(), collection.SearchOptions{Query: query, Filter: filter, DateTime: dateTime, Where: filters.where, View: filters.view, Sort: filters.sort, Limit: limit, Literal: literal, Semantic: semantic, WithBody: withBody, MinScore: threshold})
+			options.Query, options.Limit, options.WithBody = query, limit, withBody
+			options.Literal, options.Semantic, options.MinScore = literal, semantic, threshold
+			result, err := c.Search(cmd.Context(), options)
 			if err != nil {
 				return err
 			}

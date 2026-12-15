@@ -27,7 +27,7 @@ func loadTUIApp(path string) (*tuiApp, error) {
 	if err != nil {
 		return nil, err
 	}
-	return compileTUIApp(c.App(), nil), nil
+	return compileTUIApp(c, nil), nil
 }
 
 func TestTUIAppViewsAndReload(t *testing.T) {
@@ -233,5 +233,27 @@ func TestTUIAppDropdownInteraction(t *testing.T) {
 	m.filterChoices("no such view")
 	if !strings.Contains(ansi.Strip(m.View().Content), "No matching views") {
 		t.Fatal("missing empty search state")
+	}
+}
+
+func TestTUIViewSort(t *testing.T) {
+	c := tuiTestCollection(t)
+	tuiCreate(t, c, "Alpha", nil)
+	tuiCreate(t, c, "Zulu", nil)
+	writeTUIApp(t, c.Path(), "views: [{title: Sorted, sort: [-title]}]")
+	m := newTUIModel(c.Path())
+	tuiRun(t, m, m.Init())
+	cmd, err := m.selectView("Sorted")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tuiRun(t, m, cmd)
+	if len(m.docs) != 2 || m.docs[0].Frontmatter["title"] != "Zulu" {
+		t.Fatalf("view order: %+v", m.docs)
+	}
+	writeTUIApp(t, c.Path(), "views: [{title: Sorted, sort: [title]}]")
+	tuiPollNow(t, m)
+	if len(m.docs) != 2 || m.docs[0].Frontmatter["title"] != "Alpha" {
+		t.Fatalf("reloaded order: %+v", m.docs)
 	}
 }

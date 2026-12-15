@@ -48,18 +48,21 @@ type tuiApp struct {
 
 type tuiAppView struct {
 	collection.AppView
+	collection *collection.Collection
 	program    *collection.Expression
 	compileErr error
 }
 
-func compileTUIApp(config collection.AppConfig, previous *tuiApp) *tuiApp {
+func compileTUIApp(c *collection.Collection, previous *tuiApp) *tuiApp {
 	var app tuiApp
+	config := c.App()
 	data, _ := json.Marshal(config)
+	data = append(data, c.Schema()...)
 	if previous != nil && previous.source == string(data) {
 		return previous
 	}
 	for _, view := range config.Views {
-		app.Views = append(app.Views, tuiAppView{AppView: view})
+		app.Views = append(app.Views, tuiAppView{AppView: view, collection: c})
 	}
 	for i := range app.Views {
 		view := &app.Views[i]

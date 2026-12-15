@@ -241,7 +241,7 @@ func (m *tuiModel) readSnapshot(background bool) tea.Cmd {
 		if err != nil {
 			return tuiLoaded{background: background, err: err}
 		}
-		app := compileTUIApp(c.App(), previousApp)
+		app := compileTUIApp(c, previousApp)
 		all.Diagnostics = append(all.Diagnostics, app.errors...)
 		return tuiLoaded{background: background, fields: tuiSchemaFields(c.Schema()), all: all, app: app}
 	}
@@ -589,6 +589,11 @@ func (m *tuiModel) filterData() tea.Cmd {
 				data := doc.Frontmatter["data"].(map[string]any)
 				if matches && collection.MatchesFilter(data, filters) && tuiContainsMatches(data, contains) {
 					result.docs = append(result.docs, doc)
+				}
+			}
+			if len(view.Sort) > 0 {
+				if err := view.collection.SortHits(result.docs, view.Sort); err != nil {
+					result.errors = append(result.errors, collection.Diagnostic{Path: tuiAppLocation, Error: err.Error()})
 				}
 			}
 			return result

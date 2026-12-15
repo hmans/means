@@ -19,7 +19,7 @@ func TestSearchTool(t *testing.T) {
 	if _, err := collection.Init(path, []byte(`{"type":"object"}`)); err != nil {
 		t.Fatal(err)
 	}
-	writeFile(t, filepath.Join(path, "a.md"), "---\nid: alpha\ntitle: Schema work\ndata:\n  type: feature\n  priority: normal\n  count: 9007199254740993\n  at: 2026-10-26T10:00:00+01:00\n---\nbody")
+	writeFile(t, filepath.Join(path, "a.md"), "---\nid: alpha\ntitle: Schema work\nupdated_at: 2026-10-26T09:00:00Z\ndata:\n  type: feature\n  priority: normal\n  count: 9007199254740993\n  at: 2026-10-26T10:00:00+01:00\n---\nbody")
 	writeFile(t, filepath.Join(path, "b.md"), "---\nid: beta\ntitle: Other\ndata:\n  type: task\n  priority: high\n---\nbody")
 	writeFile(t, filepath.Join(path, "bad.md"), "broken")
 	server, err := New(path, "test")
@@ -47,6 +47,10 @@ func TestSearchTool(t *testing.T) {
 		t.Fatalf("missing match context: %#v", docs[0])
 	}
 	for _, tool := range []string{"list", "search"} {
+		recent := callTool(t, ctx, session, tool, `{"datetime":[{"field":"@updated_at","op":"on_or_after","value":"2026-10-26T09:00:00Z"}]}`)
+		if hits := recent["documents"].([]any); len(hits) != 1 || hits[0].(map[string]any)["id"] != "alpha" {
+			t.Fatalf("%s timestamp: %#v", tool, recent)
+		}
 		sorted := callTool(t, ctx, session, tool, `{"sort":["-data.priority"],"limit":1}`)
 		if docs := sorted["documents"].([]any); len(docs) != 1 || docs[0].(map[string]any)["id"] != "alpha" || sorted["has_more"] != true {
 			t.Fatalf("%s sort: %#v", tool, sorted)
@@ -87,7 +91,7 @@ func TestViewArgumentAndInfo(t *testing.T) {
 	if _, err := collection.Init(path, []byte(`{"type":"object"}`)); err != nil {
 		t.Fatal(err)
 	}
-	writeFile(t, filepath.Join(path, collection.ConfigFilename), "---\nschema: {type: object}\napp:\n  views:\n    - title: Open\n      filter: data.status == \"todo\"\n      columns: [title]\n---\n")
+	writeFile(t, filepath.Join(path, collection.ConfigFilename), "---\nschema: {type: object}\napp:\n  views:\n    - title: Open\n      filter: data.status == \"todo\"\n      sort: [-id]\n      columns: [title]\n---\n")
 	writeFile(t, filepath.Join(path, "a.md"), "---\nid: alpha\ntitle: Schema work\ndata: {status: todo, priority: high}\n---\nbody")
 	writeFile(t, filepath.Join(path, "b.md"), "---\nid: beta\ntitle: Schema other\ndata: {status: done, priority: high}\n---\nbody")
 	writeFile(t, filepath.Join(path, "c.md"), "---\nid: gamma\ntitle: Schema low\ndata: {status: todo, priority: low}\n---\nbody")
@@ -110,6 +114,12 @@ func TestViewArgumentAndInfo(t *testing.T) {
 	views := info["views"].([]any)
 	if len(views) != 1 || views[0].(map[string]any)["title"] != "Open" || views[0].(map[string]any)["filter"] != `data.status == "todo"` {
 		t.Fatalf("info views: %#v", info["views"])
+	}
+	for _, tool := range []string{"list", "search"} {
+		result := callTool(t, ctx, session, tool, `{"view":"Open","limit":1}`)
+		if hits := result["documents"].([]any); len(hits) != 1 || hits[0].(map[string]any)["id"] != "gamma" {
+			t.Fatalf("%s view sort: %#v", tool, result)
+		}
 	}
 	for _, args := range []string{
 		`{"view":"Open","where":"data.priority == \"high\""}`,

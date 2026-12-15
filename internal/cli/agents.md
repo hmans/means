@@ -54,8 +54,9 @@ the Markdown workflow; means does not enforce that prose.
 
 Means maintains `created_at` and `updated_at` (RFC 3339 UTC) on every document
 it writes; do not supply them or duplicate them in data. Use them with `--where`
-(`created_at != nil and date(created_at) > now() - duration("168h")`) and `--sort -updated_at`.
+(`created_at != nil and date(created_at) > now() - duration("168h")`) and `--sort -@updated_at`.
 Documents created before means maintained timestamps may lack them.
+Datetime filters use `@created_at` and `@updated_at` for these timestamps.
 
 Mark fields that hold IDs of other documents in the same collection with
 `x-means-ref: true`, for example `parent: {type: string, x-means-ref: true}`, or
@@ -63,7 +64,7 @@ Mark fields that hold IDs of other documents in the same collection with
 `$defs` and reuse it with `$ref`. Writes reject values that are not ID strings;
 `doctor` reports references to missing documents.
 
-Optional `app.views` configures experimental named filters for the TUI and
+Optional `app.views` configures experimental named filters and default sort orders for the TUI and
 list/search `--view`. Unknown configuration
 fields are rejected. Embedding settings and credentials belong in machine-local
 configuration and the environment, never in `MEANS.md`.
@@ -101,7 +102,8 @@ not a document; it is excluded from document lists and reads.
    Expr expression such as `data.status in ["todo", "in_progress"]`. To reuse a
    MEANS.md view's filter, pass `--view TITLE` (MCP `view`); `info --json` lists
    views. Order results
-   with `--sort` (MCP `sort`), e.g. `--sort -data.priority,title`; schema enum
+   with `--sort -priority,@title` (MCP `sort: ["-data.priority","title"]`). CLI sort keys
+   name data fields or @id, @title, @created_at and @updated_at. Schema enum
    fields sort in declared enum order, so list enums from lowest to highest; list
    otherwise uses filename order, which is arbitrary with random IDs.
 2. For a new collection, define its purpose, schema, and workflow. Use

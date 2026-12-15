@@ -113,7 +113,8 @@ following its [workflow](issues/MEANS.md).
   checksummed records are replaced atomically under search.lock; missing or
   corrupt metadata rebuilds. Invalid documents are reparsed. Bump the metadata
   cache version when parsing rules change. Other operations use direct scans.
-  Datetime search filters compare RFC 3339 string fields directly under data by
+  Datetime filters compare @created_at and @updated_at on documents or RFC 3339
+  strings directly under data (a leading @ is reserved) by
   instant, with before/after and inclusive on_or_before/on_or_after operators.
   Combine them with exact filters using AND before limits in all search modes.
   List/search also accept an Expr where expression (CLI --where, MCP where) compiled
@@ -123,9 +124,13 @@ following its [workflow](issues/MEANS.md).
   List/search also accept a view title (CLI --view, MCP view): exact app.views lookup,
   unknown titles fail listing available views. Its filter ANDs like where with the
   same strict errors (the TUI instead skips and reports). Columns stay TUI-only.
+  A view sort array sets the default order in CLI, MCP and TUI. Explicit
+  nonempty sort keys override the view order.
   CLI info --json and MCP info expose views for discovery.
-  List/search accept sort keys (CLI --sort comma-separated/repeatable, MCP sort
-  array): id, title, created_at, updated_at (compared as instants), or data.FIELD (dots nest), - prefix descends. Sorting runs
+  CLI --sort accepts bare data paths and @id, @title, @created_at or @updated_at.
+  Separate keys with commas or repeat the flag.
+  Views, MCP and Go use id, title, created_at, updated_at (compared as instants),
+  or data.FIELD. Dots nest and a - prefix descends. Sorting runs
   after filters and min_score, before offset/limit/has_more, and replaces
   relevance order. Missing/null sort last either way; mixed types order bool,
   number, string, array, object; ties keep relevance (ranked) or use ID. Data

@@ -7,13 +7,13 @@ import (
 	"time"
 )
 
-// DateTimeFilter compares a string field directly under frontmatter.data.
+// DateTimeFilter compares a document timestamp or a string under data.
 // Comparisons use instants, so different timezone offsets can denote equality.
 // Invalid filter inputs fail the operation. A document with a missing, non-string,
 // or invalid timestamp does not match. All supplied filters must match.
 type DateTimeFilter struct {
-	// Field is a nonempty literal key under data. Dots are part of the key;
-	// they do not select nested fields.
+	// Field selects @created_at or @updated_at on the document. Keys without
+	// a leading @ address data literally, including dots.
 	Field string `json:"field"`
 	// Op is "before", "after", "on_or_before", or "on_or_after". The first
 	// two are exclusive; the on_or variants include equality.
@@ -26,7 +26,8 @@ type DateTimeFilter struct {
 
 type compiledDateTimeFilter struct {
 	DateTimeFilter
-	instant time.Time
+	instant  time.Time
+	document bool
 }
 
 // Bound precision explicitly: time.Parse otherwise silently truncates fractions.
@@ -61,17 +62,27 @@ func compileDateTimeFilters(filters []DateTimeFilter) ([]compiledDateTimeFilter,
 		if err != nil {
 			return nil, fmt.Errorf("datetime filter %q: %w", filter.Field, err)
 		}
-		result = append(result, compiledDateTimeFilter{filter, instant})
+		name, document := strings.CutPrefix(filter.Field, "@")
+		if document && !isTimestampField(name) {
+			return nil, fmt.Errorf("invalid datetime field %q: use @created_at, @updated_at or a data key without a leading @", filter.Field)
+		}
+		filter.Field = name
+		result = append(result, compiledDateTimeFilter{filter, instant, document})
 	}
 	return result, nil
 }
 
-func (opts SearchOptions) matchesData(data map[string]any) bool {
+func (opts SearchOptions) matchesMetadata(frontmatter map[string]any) bool {
+	data := frontmatter["data"].(map[string]any)
 	if !MatchesFilter(data, opts.Filter) {
 		return false
 	}
 	for _, filter := range opts.dateTimeFilters {
-		value, ok := data[filter.Field].(string)
+		fields := data
+		if filter.document {
+			fields = frontmatter
+		}
+		value, ok := fields[filter.Field].(string)
 		if !ok {
 			return false
 		}

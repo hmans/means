@@ -159,9 +159,9 @@ func TestListAndSearchSort(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{
-		{"list", "--sort", "-data.p,-id"},
-		{"list", "--sort", "-data.p", "--sort", "-id"},
-		{"search", "body", "--sort", "-data.p,-id"},
+		{"list", "--sort", "-p,-@id"},
+		{"list", "--sort", "-p", "--sort", "-@id"},
+		{"search", "body", "--sort", "-p,-@id"},
 	} {
 		var out, stderr bytes.Buffer
 		if err := Execute(append(args, "--path", c.Path(), "--json"), nil, &out, &stderr, "test"); err != nil {
@@ -180,7 +180,50 @@ func TestListAndSearchSort(t *testing.T) {
 		}
 	}
 	var out, stderr bytes.Buffer
-	if err := Execute([]string{"list", "--path", c.Path(), "--sort", "body"}, nil, &out, &stderr, "test"); err == nil || !strings.Contains(err.Error(), "invalid sort key") {
+	if err := Execute([]string{"list", "--path", c.Path(), "--sort", "@@updated_at"}, nil, &out, &stderr, "test"); err == nil || !strings.Contains(err.Error(), "invalid sort key") {
 		t.Fatalf("invalid key: %v", err)
+	}
+}
+
+func TestCLISortFieldNames(t *testing.T) {
+	c, err := collection.Init(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 2 {
+		source := fmt.Sprintf(`---
+id: doc%d
+title: Document %d
+updated_at: "2026-01-0%dT00:00:00Z"
+data:
+  updated_at: "2026-01-0%dT00:00:00Z"
+  owner: {name: %d}
+---
+body`, i, 2-i, i+1, 2-i, 2-i)
+		if err := os.WriteFile(filepath.Join(c.Path(), fmt.Sprintf("%d.md", i)), []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, command := range []string{"list", "search"} {
+		for key, want := range map[string]string{"@updated_at": "doc0", "updated_at": "doc1", "@title": "doc1", "owner.name": "doc1", "-@updated_at": "doc1"} {
+			var out, stderr bytes.Buffer
+			args := []string{command, "--path", c.Path(), "--json", "--sort", key, "--limit", "1"}
+			if err := Execute(args, nil, &out, &stderr, "test"); err != nil {
+				t.Fatalf("%v: %v %s", args, err, &stderr)
+			}
+			var result collection.SearchResult
+			if err := json.Unmarshal(out.Bytes(), &result); err != nil || len(result.Documents) != 1 || result.Documents[0].ID != want {
+				t.Fatalf("%v: want %s, got %s", args, want, &out)
+			}
+		}
+		var out, stderr bytes.Buffer
+		args := []string{command, "--path", c.Path(), "--json", "--on-or-after", "updated_at=2026-01-02T00:00:00Z", "--on-or-after", "@updated_at=2026-01-02T00:00:00Z"}
+		if err := Execute(args, nil, &out, &stderr, "test"); err != nil {
+			t.Fatalf("%v: %v %s", args, err, &stderr)
+		}
+		var result collection.SearchResult
+		if err := json.Unmarshal(out.Bytes(), &result); err != nil || len(result.Documents) != 0 {
+			t.Fatalf("%v: expected no matches, got %s", args, &out)
+		}
 	}
 }

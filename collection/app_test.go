@@ -12,6 +12,8 @@ import (
 func TestAppConfigValidationBeforeWrites(t *testing.T) {
 	for _, app := range []string{
 		"null", "[]", "true", "{unknown: true}", "{views: null}",
+		"{views: [{title: X, sort: title}]}", "{views: [{title: X, sort: [null]}]}",
+		"{views: [{title: X, sort: [body]}]}", "{views: [{title: X, sort: [id, -id]}]}",
 		"{views: [null]}", "{views: [{title: 42}]}",
 		"{views: [{title: X, filter: null}]}", "{views: [{title: X, columns: title}]}",
 		"{views: [{title: X, columns: [null]}]}", "{views: [{title: X, columns: [body]}]}",
@@ -28,7 +30,7 @@ func TestAppConfigValidationBeforeWrites(t *testing.T) {
 }
 
 func TestAppConfigSnapshotAndSchemaReplacement(t *testing.T) {
-	content := []byte("---\ntitle: Example\nschema: true\napp:\n  views:\n    - title: Open\n      filter: 'invalid expression ('\n      columns: [title, data.status]\n---\nExact workflow body.\n")
+	content := []byte("---\ntitle: Example\nschema: true\napp:\n  views:\n    - title: Open\n      filter: 'invalid expression ('\n      sort: [-data.status, title]\n      columns: [title, data.status]\n---\nExact workflow body.\n")
 	c, err := InitConfig(t.TempDir(), content)
 	if err != nil {
 		t.Fatal(err)
