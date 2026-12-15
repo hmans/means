@@ -51,8 +51,8 @@ and reports failing documents). See docs/guide.md for the language reference.`,
   means search --after created_at=2026-10-01T00:00:00Z --before created_at=2026-11-01T00:00:00Z --json
   means search memory --filter 'tags=["important"]' --limit 0 --json
   means search timeout --view "Open work" --path ./issues
-  means search timeout --sort -data.created_at --path ./memory
-  means search --where 'data.created_at != nil and date(data.created_at) > now() - duration("168h")' --json`,
+  means search timeout --sort -created_at --path ./memory
+  means search --where 'created_at != nil and date(created_at) > now() - duration("168h")' --json`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if withBody && !opts.json {

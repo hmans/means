@@ -118,6 +118,8 @@ func TestTimestampsOnLegacyAndInvalidDocuments(t *testing.T) {
 	write("offset.md", "---\nid: offset\ntitle: Offset\ndata: {}\ncreated_at: 2026-11-22T11:30:00+02:00\n---\n")
 	write("bad.md", "---\nid: bad\ntitle: Bad\ndata: {}\nupdated_at: yesterday\n---\n")
 	write("number.md", "---\nid: number\ntitle: Number\ndata: {}\ncreated_at: 5\n---\n")
+	write("zone.md", "---\nid: zone\ntitle: Zone\ndata: {}\ncreated_at: \"2026-11-22T12:00:00+24:00\"\n---\n")
+	write("precision.md", "---\nid: precision\ntitle: Precision\ndata: {}\nupdated_at: \"2026-11-22T12:00:00.1234567891Z\"\n---\n")
 
 	legacy, err := c.Read(ctx, "legacy")
 	if err != nil {
@@ -138,7 +140,7 @@ func TestTimestampsOnLegacyAndInvalidDocuments(t *testing.T) {
 	for _, diagnostic := range report.Diagnostics {
 		bad[diagnostic.ID] = true
 	}
-	if !bad["bad"] || !bad["number"] || bad["offset"] || bad["legacy"] {
+	if !bad["bad"] || !bad["number"] || !bad["zone"] || !bad["precision"] || bad["offset"] || bad["legacy"] {
 		t.Fatalf("diagnostics: %+v", report.Diagnostics)
 	}
 
@@ -150,5 +152,80 @@ func TestTimestampsOnLegacyAndInvalidDocuments(t *testing.T) {
 	ids, _ = listIDs(t, c, ListOptions{Sort: []string{CreatedAtField}, Where: `created_at != nil and date(created_at) < date("2026-11-22T10:00:00Z")`})
 	if !reflect.DeepEqual(ids, []string{"offset"}) {
 		t.Fatalf("where on created_at: %v", ids)
+	}
+}
+
+func TestTimestampSortComparesInstants(t *testing.T) {
+	c, err := Init(t.TempDir(), []byte(`{"type":"object"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Lexical order (b, c, a) differs from chronological order (a = c, then b).
+	for id, created := range map[string]string{
+		"a": "2026-11-22T10:00:00+05:00",
+		"b": "2026-11-22T06:00:00Z",
+		"c": "2026-11-22T08:00:00+03:00",
+	} {
+		source := "---\nid: " + id + "\ntitle: " + id + "\ndata: {}\ncreated_at: \"" + created + "\"\n---\n"
+		if err := os.WriteFile(filepath.Join(c.Path(), id+".md"), []byte(source), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		sort string
+		ids  []string
+	}{
+		{CreatedAtField, []string{"a", "c", "b"}},
+		{"-" + CreatedAtField, []string{"b", "a", "c"}},
+	} {
+		if ids, _ := listIDs(t, c, ListOptions{Sort: []string{tc.sort}}); !reflect.DeepEqual(ids, tc.ids) {
+			t.Fatalf("%s: ids = %v, want %v", tc.sort, ids, tc.ids)
+		}
+	}
+}
+
+func TestEditIgnoresTimestampEdits(t *testing.T) {
+	ctx := context.Background()
+	advance := fakeClock(t)
+	c, err := Init(t.TempDir(), []byte(`{"type":"object"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := c.Create(ctx, CreateOptions{Title: "Note", Body: "Body\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	created := doc.Frontmatter[CreatedAtField]
+	for name, edit := range map[string]func(string) string{
+		"malformed": func(s string) string {
+			return strings.Replace(s, `created_at: "2026-11-22T09:00:00Z"`, "created_at: yesterday", 1)
+		},
+		"null": func(s string) string {
+			return strings.Replace(s, `created_at: "2026-11-22T09:00:00Z"`, "created_at: null", 1)
+		},
+		"removed": func(s string) string { return strings.Replace(s, `created_at: "2026-11-22T09:00:00Z"`+"\n", "", 1) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			advance(time.Minute)
+			edited := edit(doc.Markdown)
+			if edited == doc.Markdown {
+				t.Fatalf("edit did not change source: %q", doc.Markdown)
+			}
+			edited = edited[:len(edited)-len(doc.Body)] + "Body " + name + "\n"
+			updated, err := c.ReplaceMarkdown(ctx, doc.ID, doc.Hash, []byte(edited))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if updated.Frontmatter[CreatedAtField] != created || updated.Body != "Body "+name+"\n" || updated.Frontmatter[UpdatedAtField] == doc.Frontmatter[UpdatedAtField] {
+				t.Fatalf("edit: %v %q", updated.Frontmatter, updated.Body)
+			}
+			doc = updated
+		})
+	}
+	// A timestamp-only edit changes nothing and leaves the file untouched.
+	edited := strings.Replace(doc.Markdown, `created_at: "2026-11-22T09:00:00Z"`, `created_at: "2000-01-01T00:00:00Z"`, 1)
+	unchanged, err := c.ReplaceMarkdown(ctx, doc.ID, doc.Hash, []byte(edited))
+	if err != nil || unchanged.Hash != doc.Hash {
+		t.Fatalf("timestamp-only edit rewrote document: %v", err)
 	}
 }

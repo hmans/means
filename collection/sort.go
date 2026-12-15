@@ -8,7 +8,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -159,8 +158,8 @@ func compareSortValues(x, y any) int {
 func compareKeyValues(key sortKey, x, y any) int {
 	if isTimestampField(key.path[0]) {
 		// Compare instants so differing offsets in edited files still order correctly.
-		a, aErr := time.Parse(time.RFC3339Nano, fmt.Sprint(x))
-		b, bErr := time.Parse(time.RFC3339Nano, fmt.Sprint(y))
+		a, aErr := parseDateTime(fmt.Sprint(x))
+		b, bErr := parseDateTime(fmt.Sprint(y))
 		if aErr == nil && bErr == nil {
 			return a.Compare(b)
 		}

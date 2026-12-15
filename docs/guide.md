@@ -471,8 +471,8 @@ app:
       columns: [title, data.status]
 
     - title: Recently created
-      filter: data.created_at != nil and date(data.created_at) > now() - duration("168h")
-      columns: [title, data.created_at]
+      filter: created_at != nil and date(created_at) > now() - duration("168h")
+      columns: [title, created_at]
 ```
 
 Click **Views** or press `v`, type a view name, and press Enter or click to select.
@@ -488,15 +488,15 @@ The issues collection includes example views in `issues/MEANS.md` to edit and tr
 
 Filters use [Expr](https://expr-lang.org/docs/language-definition) and must return
 a boolean; `list`/`search --where` and MCP `where` share this environment
-(see [Expression filters](#expression-filters)). Available variables are `id`, `title`, `body`, and `data`; missing data
-keys evaluate to `nil`. Guard optional dates as shown above and use `?? []` for
+(see [Expression filters](#expression-filters)). Available variables are `id`, `title`, `created_at`, `updated_at`, `body`, and
+`data`; missing timestamps and data keys evaluate to `nil`. Guard optional dates as shown above and use `?? []` for
 optional arrays. `now()` returns one shared instant per view evaluation. Relative
 dates are reevaluated when the view is selected, filters change, or the collection
 refreshes; time passing alone does not trigger a refresh. Date strings must be
 accepted by Expr's `date()` function. No shell commands or document writes are exposed.
 
 Omitted filters match all documents. Omitted columns default to `[title]`.
-Columns accept `id`, `title`, or `data.FIELD` for a direct data key, with missing
+Columns accept `id`, `title`, `created_at`, `updated_at`, or `data.FIELD` for a direct data key, with missing
 or null values shown as a dash. View names must be unique; **All documents** is
 reserved. The prototype accepts up to 32 views and six columns per view, limits
 the JSON-encoded `app` object to 64 KiB, and rejects unknown configuration keys.
@@ -648,13 +648,14 @@ To reuse a filter defined in `MEANS.md`, see [views from the CLI and MCP](#views
 `--where` on `list` and `search`, and the MCP `where` field on `list` and
 `search`, accept an [Expr](https://expr-lang.org/docs/language-definition)
 boolean expression. It uses the same language and environment as
-[collection views](#experimental-collection-views): `id`, `title`, `body`, and
-`data` variables, plus `now()`. Missing data keys evaluate to `nil`.
+[collection views](#experimental-collection-views): `id`, `title`, `created_at`,
+`updated_at`, `body`, and `data` variables, plus `now()`. Missing timestamps
+(legacy documents) and data keys evaluate to `nil`.
 
 ```sh
 means list --path ./issues --where 'data.status in ["todo", "in_progress"]'
 means search timeout --where 'data.priority in ["high", "urgent"] and not ("tui" in (data.tags ?? []))'
-means search --where 'data.created_at != nil and date(data.created_at) > now() - duration("168h")'
+means search --where 'created_at != nil and date(created_at) > now() - duration("168h")'
 ```
 
 ```json
@@ -679,17 +680,17 @@ formats and fail on invalid values instead of skipping them.
 
 `--sort` on `list` and `search`, and the MCP `sort` array on both tools, order
 results by metadata. Keys use the same field vocabulary as `--where`: `id`,
-`title`, or `data.FIELD`, with dots addressing nested objects (fields whose names
+`title`, `created_at`, `updated_at` (compared as instants), or `data.FIELD`, with dots addressing nested objects (fields whose names
 contain dots cannot be addressed). Prefix a key with `-` to sort descending.
 Later keys break ties. On the CLI, separate keys with commas or repeat the flag.
 
 ```sh
-means list --path ./issues --sort data.status,-data.created_at
-means search timeout --sort -data.created_at --limit 5
+means list --path ./issues --sort data.status,-updated_at
+means search timeout --sort -created_at --limit 5
 ```
 
 ```json
-{"sort":["data.status","-data.created_at"],"limit":0}
+{"sort":["data.status","-updated_at"],"limit":0}
 ```
 
 - Sorting happens after all filters and the semantic `min_score` threshold, and

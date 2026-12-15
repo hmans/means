@@ -39,7 +39,7 @@ are separate collections; hidden paths and symlinks are ignored.`,
   means list --path ./memory --limit 0 --json
   means list --path ./issues --where 'data.status in ["todo", "in_progress"]' --json
   means list --path ./issues --view "Open work" --json
-  means list --path ./issues --sort data.status,-data.created_at,title`,
+  means list --path ./issues --sort data.status,-updated_at,title`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if withBody && !opts.json {

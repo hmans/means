@@ -61,15 +61,21 @@ func (c *Collection) ReplaceMarkdown(ctx context.Context, id, hash string, markd
 	if err != nil {
 		return nil, err
 	}
-	doc, err := parseDocumentFile("edited document", markdown, "")
+	frontmatter, body, err := parseMarkdown(markdown)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("edited document: %w", err)
 	}
-	if doc.ID != id {
+	// Timestamps are maintained by means; edited values, valid or not, are ignored.
+	delete(frontmatter, CreatedAtField)
+	delete(frontmatter, UpdatedAtField)
+	if err := validateEnvelope(frontmatter); err != nil {
+		return nil, fmt.Errorf("edited document: %w", err)
+	}
+	if frontmatter["id"] != id {
 		return nil, fmt.Errorf("id is immutable; retain %q", id)
 	}
-	delete(doc.Frontmatter, "id")
-	return c.update(id, hash, Patch{Frontmatter: doc.Frontmatter, Body: &doc.Body}, true)
+	delete(frontmatter, "id")
+	return c.update(id, hash, Patch{Frontmatter: frontmatter, Body: &body}, true)
 }
 
 func (c *Collection) update(id, hash string, patch Patch, replace bool) (*Document, error) {

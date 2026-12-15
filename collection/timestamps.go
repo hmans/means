@@ -35,8 +35,8 @@ func validateTimestamps(frontmatter map[string]any) error {
 		if !ok {
 			return fmt.Errorf("frontmatter.%s must be an RFC 3339 timestamp string", key)
 		}
-		if _, err := time.Parse(time.RFC3339Nano, text); err != nil {
-			return fmt.Errorf("frontmatter.%s must be an RFC 3339 timestamp with a timezone offset: %q", key, text)
+		if _, err := parseDateTime(text); err != nil {
+			return fmt.Errorf("frontmatter.%s %q: %w", key, text, err)
 		}
 	}
 	return nil
