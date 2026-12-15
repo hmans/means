@@ -86,7 +86,8 @@ func (c *Collection) operation(ctx context.Context) (*Collection, error) {
 var ErrValidation = errors.New("document validation failed")
 
 // Validate checks the means envelope and data against the embedded schema.
-// Frontmatter must contain only a valid id, a nonempty title, and a data object.
+// Frontmatter must contain only a valid id, a nonempty title, a data object, and
+// optional RFC 3339 created_at/updated_at timestamps.
 // JSON-compatible Go values are normalized without changing the map. It does not
 // read or write documents; failures wrap ErrValidation.
 func (c *Collection) Validate(frontmatter map[string]any) error {

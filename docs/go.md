@@ -85,12 +85,17 @@ to an empty body clears it. IDs cannot be patched. `ReplaceMarkdown` accepts a
 complete edited document and replaces metadata instead of merge-patching it,
 preserving literal null values. It requires the original ID and content hash.
 
+Means maintains `created_at` and `updated_at` (`collection.CreatedAtField`,
+`collection.UpdatedAtField`) in the frontmatter: creation sets both, and every
+write that changes a document bumps `updated_at`. Patches containing them fail;
+`ReplaceMarkdown` ignores edited values. Legacy documents may lack them.
+
 `Append(ctx, id, hash, text)` adds exact text to the end of the body. It inserts
 no spaces or newlines. Pass an empty hash to append to the latest stored version,
 or a hash from `Read` to require that version. The returned document has the new
 hash. Append serializes calls with a collection-local lock and a context-aware
 wait of up to five seconds. It uses the same validation, embedding maintenance,
-and frontmatter and permission preservation as a body-only update. Other commands
+`updated_at` bump, and permission preservation as a body-only update. Other commands
 and external editors do not take the edit lock; the final replacement retains
 the external-write race limit described below. Repeating a hashless call appends
 the text again.

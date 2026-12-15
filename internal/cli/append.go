@@ -19,7 +19,8 @@ func newAppendCommand(opts *options) *cobra.Command {
 Alternatively, pass --input FILE|- with {"body":"text"}.
 These input modes are exclusive. A dash reads stdin. Text is appended exactly;
 no spaces, separators, or newlines are added. Include any desired newlines in
-the text. Empty text leaves the body unchanged. Frontmatter and filenames stay.
+the text. Empty text leaves the body unchanged. updated_at is bumped, so frontmatter is
+re-encoded; filenames stay.
 Means serializes appends per collection, waiting up to five seconds for its lock,
 and checks for changes during saving. No prior read or hash is required. To
 require a specific version, pass --hash HASH from show --json, or add hash to
