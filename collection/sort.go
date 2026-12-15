@@ -44,7 +44,7 @@ func compileSortKeys(keys []string, schema json.RawMessage) ([]sortKey, error) {
 			return nil, fmt.Errorf("duplicate sort key %q", name)
 		}
 		seen[name] = true
-		if key.path[0] == "data" {
+		if key.path[0] == "data" && schema != nil {
 			if root == nil {
 				var err error
 				if root, err = jsonschema.UnmarshalJSON(bytes.NewReader(schema)); err != nil {
@@ -72,6 +72,17 @@ func sortValue(frontmatter map[string]any, path []string) (any, bool) {
 		}
 	}
 	return value, value != nil
+}
+
+// SortHits sorts a loaded snapshot in place using ListOptions.Sort rules,
+// including the collection schema's enum order and ID as the final tie-breaker.
+func (c *Collection) SortHits(hits []SearchHit, keys []string) error {
+	compiled, err := compileSortKeys(keys, c.schema)
+	if err != nil {
+		return err
+	}
+	sortHits(hits, compiled, false)
+	return nil
 }
 
 // sortHits orders hits by keys. Missing values sort last in either direction.

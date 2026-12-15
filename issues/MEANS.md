@@ -30,6 +30,7 @@ app:
   views:
     - title: Open work
       filter: data.status in ["todo", "in_progress"]
+      sort: [-data.priority, created_at]
       columns: [title, data.status, data.priority]
     - title: Open bugs
       filter: data.type == "bug" and data.status in ["todo", "in_progress"]
@@ -39,9 +40,11 @@ app:
       columns: [title, data.status]
     - title: Recently created
       filter: created_at != nil and date(created_at) > now() - duration("168h")
+      sort: [-created_at]
       columns: [title, created_at]
     - title: Recently updated
       filter: updated_at != nil and date(updated_at) > now() - duration("168h")
+      sort: [-updated_at]
       columns: [title, data.status, updated_at]
 ---
 # Working with means issues

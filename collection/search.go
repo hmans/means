@@ -19,7 +19,7 @@ import (
 // lists every valid document in filename order. Filter, DateTime, View, and
 // Where conditions are ANDed and apply before Sort and Limit in every mode.
 type SearchOptions struct {
-	// DateTime compares timestamp strings under data; all comparisons must match.
+	// DateTime compares document timestamps or data fields; all comparisons must match.
 	DateTime        []DateTimeFilter
 	dateTimeFilters []compiledDateTimeFilter
 	// MinScore is an inclusive cosine threshold from -1 to 1. It requires
@@ -45,7 +45,7 @@ type SearchOptions struct {
 	where *Expression
 	// View names a MEANS.md app.views entry by exact title and ANDs its filter,
 	// following Where rules. Unknown titles fail and list the configured views.
-	// Blank means no view. Only the filter applies; columns are TUI-only.
+	// Blank means no view. A nonempty Sort overrides the view sort; columns are TUI-only.
 	View string
 	view *Expression
 	now  time.Time
@@ -178,6 +178,9 @@ func (opts *SearchOptions) prepare(schema json.RawMessage, app AppConfig) error 
 		if err != nil {
 			return err
 		}
+		if len(opts.Sort) == 0 {
+			opts.Sort = view.Sort
+		}
 		if strings.TrimSpace(view.Filter) != "" {
 			if opts.view, err = CompileExpression(view.Filter); err != nil {
 				return fmt.Errorf("invalid filter in view %q: %w", view.Title, err)
@@ -203,7 +206,7 @@ func (opts SearchOptions) page(result *SearchResult, offset int, ranked bool) {
 
 // matches applies Filter, DateTime, View, and Where to one valid document.
 func (opts SearchOptions) matches(frontmatter map[string]any, body string) (bool, error) {
-	if !opts.matchesData(frontmatter["data"].(map[string]any)) {
+	if !opts.matchesMetadata(frontmatter) {
 		return false, nil
 	}
 	if opts.view != nil {

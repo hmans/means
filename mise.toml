@@ -3,7 +3,7 @@ _.file = { path = ".env", redact = true }
 
 [tools]
 go = "latest"
-goreleaser = "2.18.2"
+goreleaser = "2.20.2"
 
 [tasks.means]
 description = "Run the means CLI from source"

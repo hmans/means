@@ -24,6 +24,8 @@ type AppView struct {
 	Title string `json:"title"`
 	// Filter is an optional Expr expression; see Expression.
 	Filter string `json:"filter,omitempty"`
+	// Sort supplies default list and search keys in priority order.
+	Sort []string `json:"sort,omitempty"`
 	// Columns selects id, title, created_at, updated_at, or data.FIELD columns. An empty list lets the
 	// TUI select its default columns.
 	Columns []string `json:"columns,omitempty"`
@@ -74,7 +76,7 @@ func parseApp(value any) (AppConfig, error) {
 			return app, fmt.Errorf("app.views[%d] must be an object", i)
 		}
 		for key := range fields {
-			if key != "title" && key != "filter" && key != "columns" {
+			if key != "title" && key != "filter" && key != "columns" && key != "sort" {
 				return app, fmt.Errorf("unknown app.views[%d] field %q", i, key)
 			}
 		}
@@ -88,6 +90,22 @@ func parseApp(value any) (AppConfig, error) {
 			view.Filter, ok = value.(string)
 			if !ok {
 				return app, fmt.Errorf("app.views[%d].filter must be a string", i)
+			}
+		}
+		if value, exists := fields["sort"]; exists {
+			keys, ok := value.([]any)
+			if !ok {
+				return app, fmt.Errorf("app.views[%d].sort must be an array of strings", i)
+			}
+			for _, raw := range keys {
+				key, ok := raw.(string)
+				if !ok {
+					return app, fmt.Errorf("app.views[%d].sort keys must be strings", i)
+				}
+				view.Sort = append(view.Sort, key)
+			}
+			if _, err := compileSortKeys(view.Sort, nil); err != nil {
+				return app, fmt.Errorf("app.views[%d].sort: %w", i, err)
 			}
 		}
 		if value, exists := fields["columns"]; exists {

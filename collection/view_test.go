@@ -91,3 +91,21 @@ func TestViewSemanticSearch(t *testing.T) {
 		t.Fatalf("semantic: %+v %v", result, err)
 	}
 }
+
+func TestViewSortAndOverride(t *testing.T) {
+	c := writeViewDocs(t)
+	c.app.Views[0].Sort = []string{"-id"}
+	listed, err := c.List(context.Background(), ListOptions{View: "Open work", Limit: 1})
+	if err != nil || len(listed.Documents) != 1 || listed.Documents[0].ID != "d" || !listed.HasMore {
+		t.Fatalf("default: %+v %v", listed, err)
+	}
+	for _, tc := range []struct {
+		sort []string
+		want string
+	}{{nil, "d,b"}, {[]string{"id"}, "b,d"}} {
+		result, err := c.Search(context.Background(), SearchOptions{View: "Open work", Query: "event", Where: "data.n > 1", Sort: tc.sort})
+		if err != nil || hitIDs(result.Documents) != tc.want {
+			t.Fatalf("sort %v: %+v %v", tc.sort, result, err)
+		}
+	}
+}

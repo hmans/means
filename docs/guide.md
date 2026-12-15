@@ -315,9 +315,8 @@ updated_at: "2026-11-22T12:30:00Z"
   never invents a creation time; such documents gain `updated_at` on their next
   write. Direct edits outside means do not bump `updated_at`.
 - Use them in `--where` and views (`created_at != nil and date(created_at) >
-  now() - duration("168h")`), as `--sort` keys (`--sort -updated_at`), and as
-  view columns. The `--before`/`--after` datetime flags address `data` fields
-  only.
+  now() - duration("168h")`), as `--sort` keys (`--sort -@updated_at`), and as
+  view columns. Use `@created_at` and `@updated_at` with datetime flags.
 
 Older means versions reject these fields as unknown frontmatter.
 
@@ -472,6 +471,7 @@ app:
 
     - title: Recently created
       filter: created_at != nil and date(created_at) > now() - duration("168h")
+      sort: [-created_at]
       columns: [title, created_at]
 ```
 
@@ -494,6 +494,12 @@ optional arrays. `now()` returns one shared instant per view evaluation. Relativ
 dates are reevaluated when the view is selected, filters change, or the collection
 refreshes; time passing alone does not trigger a refresh. Date strings must be
 accepted by Expr's `date()` function. No shell commands or document writes are exposed.
+
+Optional `sort` uses the same keys as [sorting](#sorting), for example
+`sort: [-data.priority, created_at]`. The TUI, CLI and MCP apply them in order.
+An explicit nonempty `--sort` or MCP `sort` replaces the entire view order.
+Omit `sort` or use `[]` to keep the usual order. Invalid or duplicate keys
+prevent the collection from loading.
 
 Omitted filters match all documents. Omitted columns default to `[title]`.
 Columns accept `id`, `title`, `created_at`, `updated_at`, or `data.FIELD` for a direct data key, with missing
@@ -526,10 +532,10 @@ remove the separate file; it is no longer read.
 `list` and `search` accept `--view TITLE` (MCP `view`) to apply a view's filter
 outside the TUI. Titles match exactly; an unknown title fails and lists the
 configured views. `info --json` and MCP `info` return `views` (title, filter,
-columns) for discovery.
+sort, columns) for discovery.
 
 ```sh
-means list --path ./issues --view "Open work" --sort -data.priority
+means list --path ./issues --view "Open work" --sort -priority
 means search timeout --path ./issues --view "Open bugs" --json
 ```
 
@@ -577,7 +583,7 @@ matches. Both values must be zero or greater. For example,
 the end returns an empty documents array with `has_more: false`.
 List accepts the same exact-data, datetime, and `--where` filters as search, combined with AND
 before the offset and limit. For example, `means list --filter status=todo` selects open work.
-List uses filename order unless `--sort` is given (see [Sorting](#sorting)) and
+List uses filename order unless the view or `--sort` specifies an order (see [Sorting](#sorting)) and
 performs no text indexing or embedding API calls.
 Malformed documents and every duplicate occurrence are excluded from documents
 and reported in diagnostics with ID, path, and error, regardless of offset or limit.
@@ -622,7 +628,12 @@ means search --path ./memory \
 
 `--before` and `--after` exclude the boundary; `--on-or-before` and
 `--on-or-after` include it. All four accept repeatable `KEY=TIMESTAMP` arguments.
-Keys identify literal fields directly under `data` (not nested paths). Datetime
+Use `@created_at` or `@updated_at` for document timestamps. For example,
+`means list --after @updated_at=2026-10-01T00:00:00Z` skips documents without
+an update time. Other keys address literal fields directly under `data`.
+Thus `created_at` in the example above selects `data.created_at`. A leading `@` is
+reserved for document timestamps. Use `--where` with bracket notation such
+as `data["@due"]` for application keys that start with `@`. Datetime
 comparisons combine with each other and `--filter` using AND, before limits and
 `has_more`, in data-only, literal, full-text, and semantic searches. Ordinary
 `--filter` still compares exact string values, without timezone normalization.
@@ -633,7 +644,7 @@ Invalid filter timestamps fail the request. Missing, non-string, and invalid
 document timestamps do not match; they do not introduce additional diagnostics.
 Search does not rewrite or normalize stored values.
 
-MCP `search` exposes the same comparisons through `datetime`:
+MCP `list` and `search` expose the same comparisons through `datetime`:
 
 ```json
 {"datetime":[{"field":"created_at","op":"on_or_after","value":"2026-10-01T00:00:00Z"},{"field":"created_at","op":"before","value":"2026-11-01T00:00:00Z"}]}
@@ -678,15 +689,25 @@ formats and fail on invalid values instead of skipping them.
 
 ### Sorting
 
-`--sort` on `list` and `search`, and the MCP `sort` array on both tools, order
-results by metadata. Keys use the same field vocabulary as `--where`: `id`,
-`title`, `created_at`, `updated_at` (compared as instants), or `data.FIELD`, with dots addressing nested objects (fields whose names
-contain dots cannot be addressed). Prefix a key with `-` to sort descending.
-Later keys break ties. On the CLI, separate keys with commas or repeat the flag.
+On the CLI, `--sort` takes data keys like `--filter`. Use `@` for document
+fields. Data keys starting with `@` cannot be used with `--sort`.
+Views and MCP sort arrays use frontmatter paths, as in Expr.
+
+| Field | CLI `--sort` | View or MCP `sort` |
+| --- | --- | --- |
+| Document ID or title | `@id`, `@title` | `id`, `title` |
+| Document timestamps | `@created_at`, `@updated_at` | `created_at`, `updated_at` |
+| Application fields | `status`, `updated_at` | `data.status`, `data.updated_at` |
+| Nested field | `owner.name` | `data.owner.name` |
+
+Sort keys use dots for nested fields, as in `set`. Exact and datetime filters
+treat dots literally. Document timestamps sort by instant. Prefix a key with
+`-` to sort descending. Later keys break ties. Separate CLI keys with commas
+or repeat the flag.
 
 ```sh
-means list --path ./issues --sort data.status,-updated_at
-means search timeout --sort -created_at --limit 5
+means list --path ./issues --sort status,-@updated_at
+means search timeout --sort -@created_at --limit 5
 ```
 
 ```json
@@ -705,7 +726,7 @@ means search timeout --sort -created_at --limit 5
 - In full-text and semantic search, sort replaces relevance ordering. Semantic
   hits keep their `score`.
 - A `data` field whose schema declares an `enum` sorts by enum position, so
-  `enum: [low, normal, high, urgent]` makes `--sort -data.priority` put `urgent`
+  `enum: [low, normal, high, urgent]` makes `--sort -priority` put `urgent`
   first. Values outside the enum sort after enum values (before them when
   descending), using the type order above. Means finds the enum through
   `properties` and local `$ref` pointers; fields described only through

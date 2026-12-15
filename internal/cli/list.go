@@ -17,11 +17,13 @@ func newListCommand(opts *options) *cobra.Command {
 		Long: `List documents in filename order. Use --filter KEY=VALUE to select application
 data, datetime flags to compare RFC 3339 timestamps, or --where for an Expr
 expression (same language as MEANS.md views). --view TITLE applies a MEANS.md
-app.views filter by exact title (columns stay TUI-only; info --json lists views).
+app.views filter and default order by exact title. --sort overrides the view order.
+Columns stay TUI-only. See info --json for available views.
 Filters combine with AND
 before --offset (default 0) and --limit (default 20; 0 means all remaining).
---sort KEY[,KEY...] orders by id, title, created_at, updated_at, or data.FIELD (dots nest)
-before paging; prefix - to descend. Missing/null values sort last either way;
+--sort KEY[,KEY...] orders by data fields (dots nest) or document fields
+@id, @title, @created_at, @updated_at. For example, title sorts by data.title and @title by the document title.
+Prefix - to descend. Missing/null values sort last either way;
 mixed types order booleans, numbers, strings, arrays, objects; ID breaks ties.
 Fields with a schema enum sort in enum order (other values follow).
 Offset skips valid matching documents; both values must be zero or greater.
@@ -39,7 +41,7 @@ are separate collections; hidden paths and symlinks are ignored.`,
   means list --path ./memory --limit 0 --json
   means list --path ./issues --where 'data.status in ["todo", "in_progress"]' --json
   means list --path ./issues --view "Open work" --json
-  means list --path ./issues --sort data.status,-updated_at,title`,
+  means list --path ./issues --sort status,-@updated_at,@title`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if withBody && !opts.json {
@@ -55,11 +57,11 @@ are separate collections; hidden paths and symlinks are ignored.`,
 			if err != nil {
 				return err
 			}
-			filter, datetime, err := filters.parse()
+			parsed, err := filters.parse()
 			if err != nil {
 				return err
 			}
-			result, err := c.List(cmd.Context(), collection.ListOptions{Filter: filter, DateTime: datetime, Where: filters.where, View: filters.view, Sort: filters.sort, Offset: offset, Limit: limit, WithBody: withBody})
+			result, err := c.List(cmd.Context(), collection.ListOptions{Filter: parsed.Filter, DateTime: parsed.DateTime, Where: parsed.Where, View: parsed.View, Sort: parsed.Sort, Offset: offset, Limit: limit, WithBody: withBody})
 			if err != nil {
 				return err
 			}
