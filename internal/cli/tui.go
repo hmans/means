@@ -41,6 +41,12 @@ Letters including j, k, and q are search text in the picker; Ctrl+C or Ctrl+D qu
 Fields and enum/const choices come from the schema's direct properties,
 including fields with no documents yet. Schema titles and descriptions guide the
 picker. Stored fields and values remain available, including schema-invalid data.
+l opens Links for the selected document. Type to filter incoming and outgoing
+references by ID, title or field. Enter or click follows a resolved link even
+outside the current filters. Tab switches Data and Content in a linked preview.
+Esc closes Links or returns one document at a time. Unresolved targets stay
+visible and cannot be opened. Links use x-means-ref
+fields within this collection and ignore Markdown links.
 v opens collection views from MEANS.md app.views (Expr filters and columns).
 Views combine with search/data filters; All documents leaves the selected view.
 The first value option removes that field's filter. x clears all filters and search.
@@ -188,7 +194,12 @@ type tuiModel struct {
 	dataFocus          bool
 	previewHit         collection.SearchHit
 	previewColumns     int
-	mode               string // documents, search, fields, values, diagnostics
+	mode               string // documents, search, fields, values, views, links, diagnostics
+	trail              []tuiVisit
+	linkRequest        uint64
+	linkStatus         string
+	linkSource         string
+	linkSelection      string
 	previewFocus       bool
 	choices            []tuiChoice
 	allChoices         []tuiChoice
@@ -249,11 +260,14 @@ func (m *tuiModel) readSnapshot(background bool) tea.Cmd {
 
 func (m *tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case tuiLinksLoaded:
+		m.showLinks(msg)
 	case tuiEvaluated:
 		if msg.generation != m.evaluation {
 			return m, nil
 		}
 		m.evaluating = false
+		previewID := m.previewHit.ID
 		id, offset, dataOffset, top := "", m.offset, m.dataOffset, m.listTop
 		if len(m.docs) > 0 {
 			id = m.docs[m.selected].ID
@@ -266,12 +280,15 @@ func (m *tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.filterText(query)
 		if m.mode == "diagnostics" {
 			m.offset = min(offset, max(0, len(m.diagnosticLines())-m.pageHeight()))
-		} else if len(m.docs) > 0 && m.docs[m.selected].ID == id {
+		} else if previewID != "" && m.previewHit.ID == previewID {
 			m.offset = min(offset, m.previewMaxOffset())
 			m.dataOffset = min(dataOffset, m.previewDataMaxOffset())
 		}
 		if len(m.docs) > 0 && m.docs[m.selected].ID == id {
 			m.listTop = min(top, max(0, len(m.docs)-m.pageHeight()))
+		}
+		if m.mode == "links" {
+			return m, m.openLinks()
 		}
 		return m, nil
 	case tuiChanged:
@@ -308,6 +325,7 @@ func (m *tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.background && m.app != nil && msg.app != nil && m.app.source == msg.app.source && reflect.DeepEqual(m.all, msg.all.Documents) && reflect.DeepEqual(m.diagnostics, msg.all.Diagnostics) && reflect.DeepEqual(m.fields, msg.fields) {
 			return m, next
 		}
+		previewID := m.previewHit.ID
 		id, offset, dataOffset, listTop := "", m.offset, m.dataOffset, m.listTop
 		if len(m.docs) > 0 {
 			id = m.docs[m.selected].ID
@@ -327,12 +345,15 @@ func (m *tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		evaluate := m.filterData()
 		if m.mode == "diagnostics" {
 			m.offset = min(offset, max(0, len(m.diagnosticLines())-m.pageHeight()))
-		} else if len(m.docs) > 0 && m.docs[m.selected].ID == id {
+		} else if previewID != "" && m.previewHit.ID == previewID {
 			m.offset = min(offset, m.previewMaxOffset())
 			m.dataOffset = min(dataOffset, m.previewDataMaxOffset())
 		}
 		if len(m.docs) > 0 && m.docs[m.selected].ID == id {
 			m.listTop = min(listTop, max(0, len(m.docs)-m.pageHeight()))
+		}
+		if m.mode == "links" {
+			return m, tea.Batch(next, evaluate, m.openLinks())
 		}
 		pickerQuery := m.pickerQuery
 		if m.mode == "fields" {
@@ -419,11 +440,15 @@ func (m *tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if key == "esc" {
+			if m.mode == "documents" && len(m.trail) > 0 {
+				m.backLink()
+				return m, nil
+			}
 			if m.mode == "documents" && m.view != "" {
 				cmd, _ := m.selectView("")
 				return m, cmd
 			}
-			if m.mode == "views" {
+			if m.mode == "views" || m.mode == "links" {
 				m.mode = "documents"
 				return m, nil
 			}
@@ -464,6 +489,18 @@ func (m *tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // Toolbar buttons and keyboard shortcuts share the same actions.
 func (m *tuiModel) action(key string) tea.Cmd {
+	if len(m.trail) > 0 {
+		switch key {
+		case "tab", "enter", "shift+tab":
+			m.mode, m.previewFocus, m.dataFocus = "documents", true, !m.dataFocus
+			m.renderPreview()
+			return nil
+		case "/", "f", "v", "c", "x", "d":
+			// Return to the filtered list before changing the browsing context.
+			m.trail = m.trail[:1]
+			m.backLink()
+		}
+	}
 	switch key {
 	case "q":
 		return tea.Quit
@@ -475,6 +512,15 @@ func (m *tuiModel) action(key string) tea.Cmd {
 	case "/":
 		m.mode, m.input = "search", m.query
 		m.previewFocus = false
+	case "l":
+		if m.mode == "links" {
+			m.mode = "documents"
+			return nil
+		}
+		if m.mode == "diagnostics" {
+			m.offset = 0
+		}
+		return m.openLinks()
 	case "f":
 		m.openFields()
 	case "v":
@@ -524,6 +570,10 @@ func (m *tuiModel) action(key string) tea.Cmd {
 
 func (m *tuiModel) choose() tea.Cmd {
 	if len(m.choices) == 0 {
+		return nil
+	}
+	if m.mode == "links" {
+		m.followLink(m.choices[m.choice].value.(collection.Reference))
 		return nil
 	}
 	if m.mode == "views" {
@@ -652,6 +702,14 @@ func (m *tuiModel) navigationHeight() int {
 	return max(1, g.content.h-2)
 }
 
+func (m *tuiModel) selectDocument(index int) {
+	if index != m.selected {
+		m.dataOffset = 0
+	}
+	m.selected, m.offset = index, 0
+	m.renderPreview()
+}
+
 func (m *tuiModel) move(delta int) {
 	if m.mode == "diagnostics" {
 		m.offset = max(0, min(max(0, len(m.diagnosticLines())-m.pageHeight()), m.offset+delta))
@@ -662,10 +720,8 @@ func (m *tuiModel) move(delta int) {
 			m.offset = max(0, min(m.previewMaxOffset(), m.offset+delta))
 		}
 	} else {
-		m.selected = max(0, min(max(0, len(m.docs)-1), m.selected+delta))
+		m.selectDocument(max(0, min(max(0, len(m.docs)-1), m.selected+delta)))
 		m.listTop = tuiKeepVisible(m.selected, m.listTop, m.pageHeight(), len(m.docs))
-		m.offset = 0
-		m.renderPreview()
 	}
 }
 
@@ -838,7 +894,7 @@ func tuiEqual(a, b any) bool {
 }
 
 func (m *tuiModel) picking() bool {
-	return m.mode == "fields" || m.mode == "values" || m.mode == "views"
+	return m.mode == "fields" || m.mode == "values" || m.mode == "views" || m.mode == "links"
 }
 
 func (m *tuiModel) filterChoices(query string) {
@@ -883,21 +939,31 @@ func (m *tuiModel) renderPreview() {
 		}
 		m.dataOffset = min(m.dataOffset, m.previewDataMaxOffset())
 	}()
-	if len(m.docs) == 0 {
+	var hit collection.SearchHit
+
+	for len(m.trail) > 0 {
+		last := m.trail[len(m.trail)-1]
+		var ok bool
+		if hit, ok = m.linkedDocument(last.target); ok {
+			break
+		}
+		// A refresh removed the target. Fall back to the nearest live parent.
+		m.popLink()
+	}
+	if len(m.trail) == 0 && len(m.docs) > 0 {
+		hit = m.docs[m.selected]
+	}
+	if hit.ID == "" {
 		m.preview, m.previewHit = nil, collection.SearchHit{}
 		m.previewData = nil
 		m.dataOffset = 0
 		return
 	}
-	hit := m.docs[m.selected]
 	width := m.previewWidth()
 	// View evaluation can finish after input has rendered the previous snapshot.
 	// Compare the content as well as the ID so that snapshot cannot stay cached.
 	if reflect.DeepEqual(m.previewHit, hit) && m.previewColumns == width {
 		return
-	}
-	if m.previewHit.ID != hit.ID {
-		m.dataOffset = 0
 	}
 	m.previewHit, m.previewColumns = hit, width
 	body := ""
