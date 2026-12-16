@@ -263,8 +263,12 @@ following its [workflow](issues/MEANS.md).
   defaults to 0.3; --min-score / MCP min_score override it from -1 to 1 and require
   semantic search. Apply the threshold before limits/has_more. Semantic text tables
   display scores to three decimals; filtering uses full precision.
-  No chunking, quantization, sharing,
-  or hybrid search yet. Read/list/full-text/literal operations remain offline.
+  Git worktrees share checksummed vectors by profile and input hash in the
+  common Git directory. Embed exports existing matching local vectors.
+  Search and doctor may reuse shared vectors without writing. Delete and
+  pruning affect only the local cache. Forced refresh bypasses shared reuse
+  until complete, including on resume. No automatic shared cache pruning.
+  No chunking, quantization, or hybrid search yet. Read/list/full-text/literal operations remain offline.
 - Automatic document repair is deferred.
 - Doctor checks opted-in embedding caches offline without locking or writing.
   Missing/stale document vectors, orphaned vectors, and corrupt/incompatible caches

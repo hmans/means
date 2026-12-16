@@ -111,13 +111,20 @@ func (c *Collection) Doctor(ctx context.Context) (*DoctorResult, error) {
 			}
 			if embeddings != nil && counts[id] == 1 {
 				eligible[id] = true
-				record, exists := embeddings.records[id]
+				usable, err := embeddings.reuse(id, contentHash(embeddingInput(entry.doc.Frontmatter, entry.doc.Body)), false)
+				if err != nil {
+					return nil, err
+				}
+				if usable {
+					continue
+				}
+				_, exists := embeddings.records[id]
 				warn := func(message string) {
 					result.Warnings = append(result.Warnings, Diagnostic{ID: id, Path: path.Clean(entry.filename), Error: message})
 				}
 				if !exists {
 					warn("document has no usable embedding; refresh embeddings")
-				} else if record.Hash != contentHash(embeddingInput(entry.doc.Frontmatter, entry.doc.Body)) {
+				} else {
 					warn("document embedding is stale; refresh embeddings")
 				}
 			}

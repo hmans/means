@@ -15,7 +15,9 @@ func newEmbedCommand(opts *options) *cobra.Command {
 		Long: `Refresh missing/stale embeddings and remove obsolete vectors.
 Enable embeddings in the machine-local user config and set provider credentials
 first. Title/body content is sent to the provider and may incur charges.
---force discards existing vectors before rebuilding; failed runs keep completed
+Git worktrees share matching title/body vectors for the same embedding profile.
+Run embed in an existing checkout to share its current cached vectors.
+--force clears local vectors and bypasses reuse; failed runs keep completed
 batches. Ordinary runs resume. Search does not backfill missing vectors.
 Configure $XDG_CONFIG_HOME/means/config.yaml (default ~/.config/means/config.yaml):
   embeddings:
@@ -31,7 +33,7 @@ in the environment. MEANS_EMBEDDING_BASE_URL and MEANS_EMBEDDING_API_KEY overrid
 the provider endpoint and key. Changing provider/model/dimensions/endpoint makes
 stored vectors stale. Move legacy MEANS.md embeddings into the user config.
 Enabled create/update/edit operations maintain vectors before saving documents;
-API/cache failures prevent writes. Delete removes its vector without an API call.
+API/cache failures prevent writes. Delete removes its local vector without an API call.
 Text reports counts and diagnostics; JSON returns documents, diagnostics, has_more.
 Malformed documents are skipped with diagnostics; API/config/filesystem errors exit 1.`,
 		Example: "  means embed --path ./memory --json\n  means embed --force --path ./memory\n  means search --semantic \"why did we choose Go\" --path ./memory --json",
