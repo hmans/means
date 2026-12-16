@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"testing"
 )
 
@@ -62,6 +63,58 @@ func TestRefs(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(c.Path(), ".means")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("unexpected cache: %v", err)
+	}
+}
+
+func TestRefsArrayOrder(t *testing.T) {
+	ctx := context.Background()
+	c, err := Init(t.TempDir(), []byte(refSchema))
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := c.Create(ctx, CreateOptions{Title: "Target"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]any, 12)
+	for i := range ids {
+		ids[i] = target.ID
+	}
+	source, err := c.Create(ctx, CreateOptions{Title: "Source", Data: map[string]any{"blocked_by": ids}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{source.ID, target.ID} {
+		result, err := c.Refs(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		refs := result.Outgoing
+		if id == target.ID {
+			refs = result.Incoming
+		}
+		if len(refs) != len(ids) {
+			t.Fatalf("got %d links, want %d", len(refs), len(ids))
+		}
+		for i, ref := range refs {
+			if want := "/blocked_by/" + strconv.Itoa(i); ref.Field != want {
+				t.Fatalf("got %s, want %s", ref.Field, want)
+			}
+		}
+	}
+}
+
+func TestCompareRefFields(t *testing.T) {
+	fields := []string{
+		"/a", "/a/2/z", "/a/10/a", "/a/", "/a/02", "/a/1b", "/a~1b",
+	}
+	for i, a := range fields {
+		for j, b := range fields {
+			got := compareRefFields(a, b)
+			if (got < 0) != (i < j) || (got == 0) != (i == j) {
+				t.Fatalf("compareRefFields(%q, %q) = %d", a, b, got)
+			}
+		}
 	}
 }
 

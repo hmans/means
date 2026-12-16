@@ -1,6 +1,7 @@
 package collection
 
 import (
+	"cmp"
 	"context"
 	"os"
 	"slices"
@@ -34,6 +35,7 @@ type RefsResult struct {
 // Refs finds direct references marked by RefKeyword in one offline collection
 // scan. The requested document must be readable by the same rules as Read.
 // Each field occurrence appears once per direction, ordered by field then ID.
+// Array indices sort numerically, including those in nested paths.
 // Self-references appear in both directions. Markdown bodies are ignored.
 func (c *Collection) Refs(ctx context.Context, id string) (*RefsResult, error) {
 	c, err := c.operation(ctx)
@@ -95,9 +97,39 @@ func (c *Collection) Refs(ctx context.Context, id string) (*RefsResult, error) {
 func orderedReferences(refs []Reference) []Reference {
 	slices.SortFunc(refs, func(a, b Reference) int {
 		if a.Field != b.Field {
-			return strings.Compare(a.Field, b.Field)
+			return compareRefFields(a.Field, b.Field)
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
 	return slices.Compact(refs)
+}
+
+// Compare JSON Pointer segments. Index-shaped keys form a separate group
+// so comparisons stay transitive even when object keys mix digits and text.
+func compareRefFields(a, b string) int {
+	isIndex := func(s string) bool {
+		return s != "" && (s == "0" || s[0] != '0') && strings.Trim(s, "0123456789") == ""
+	}
+	for {
+		x, restA, moreA := strings.Cut(a, "/")
+		y, restB, moreB := strings.Cut(b, "/")
+		if x == y && moreA && moreB {
+			a, b = restA, restB
+			continue
+		}
+		if x == y {
+			return strings.Compare(a, b)
+		}
+		ix, iy := isIndex(x), isIndex(y)
+		switch {
+		case ix && !iy:
+			return -1
+		case !ix && iy:
+			return 1
+		case ix && len(x) != len(y):
+			return cmp.Compare(len(x), len(y))
+		default:
+			return strings.Compare(x, y)
+		}
+	}
 }

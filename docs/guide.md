@@ -256,9 +256,14 @@ is missing, malformed or ambiguous, the outgoing link keeps its ID and has
 and duplicate IDs before relying on the backlinks. The requested ID itself
 must resolve to one readable document.
 
-The scan runs offline within one collection. It uses the same schema annotations
-as `doctor`, ignores Markdown links and shows only direct references. Each array
-position is a separate link. A self-reference appears in both directions.
+`doctor` reports a missing target only if no file supplies its ID. If multiple
+files supply the ID or a file has a readable ID but a malformed envelope,
+`doctor` reports the file problems and `refs` marks the link as unresolved.
+
+The scan runs offline. References cannot point into nested collections or
+other collections. Means ignores Markdown links and shows only direct references.
+Each array position is a separate link. Positions follow array order, so
+`/blocked_by/2` comes before `/blocked_by/10`. A self-reference appears in both directions.
 No links gives two empty arrays. Deletion requires the usual content hash
 and leaves incoming references untouched.
 
