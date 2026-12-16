@@ -637,6 +637,28 @@ means show <id> --path ./memory --json
 means show <id> --path ./memory
 ```
 
+### Counting matches
+
+Use `--count` to count matching documents without fetching a page of results.
+
+```sh
+means list --path ./issues --view "Open work" --count
+means search schema --path ./issues --filter type=feature --count --json
+```
+
+Each document counts once, even if a word occurs several times. The count
+includes all matches after filters and the semantic score threshold. A valid
+`--limit` or list `--offset` does not change it. Semantic counts still require
+embeddings and can send the query to the provider.
+
+Text mode prints one integer on stdout and sends file diagnostics to stderr.
+Zero matches succeed. Malformed files and duplicate IDs are excluded.
+With `--json`, the result contains only `count` and `diagnostics`, for example
+`{"count":0,"diagnostics":[]}`. MCP `list` and `search` return the same fields
+when you pass `"count": true`. Check diagnostics before relying on the total.
+
+### Document output
+
 Without `--json`, `list` and `search` show [tables](#table-columns) followed
 by diagnostics and limit notices. Tables wrap to the terminal width (80 columns
 when piped). Piped output and `NO_COLOR` disable terminal styling. Use `--json`

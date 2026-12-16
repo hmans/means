@@ -546,6 +546,10 @@ func (c *Collection) searchSemantic(opts SearchOptions) (*SearchResult, error) {
 		if score < minScore {
 			continue
 		}
+		if opts.count != nil {
+			opts.count.Count++
+			continue
+		}
 		hit := SearchHit{ID: doc.ID, Frontmatter: doc.Frontmatter, Score: &score}
 		if opts.WithBody {
 			hit.Body = doc.Body

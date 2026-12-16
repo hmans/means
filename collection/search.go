@@ -69,6 +69,9 @@ type SearchOptions struct {
 	// It can call the embedding provider for the query; missing or stale document
 	// vectors are skipped. Use Collection.Embed to refresh those vectors.
 	Semantic bool
+
+	// count collects matches instead of building document results.
+	count *CountResult
 }
 
 // DefaultSemanticMinScore is the inclusive cosine threshold used when
@@ -112,6 +115,26 @@ type SearchResult struct {
 	// HasMore reports additional matches after filtering, score threshold, and
 	// Limit. It is false for an unlimited search.
 	HasMore bool `json:"has_more"`
+}
+
+// CountResult reports matches before pagination and collection-wide diagnostics.
+type CountResult struct {
+	Count       int          `json:"count"`
+	Diagnostics []Diagnostic `json:"diagnostics"`
+}
+
+// Count counts all documents matching the search options, including the
+// semantic score threshold. Leave Query empty for list filters. Limit, Sort
+// and WithBody do not affect the count. Options are validated as for Search.
+func (c *Collection) Count(ctx context.Context, opts SearchOptions) (*CountResult, error) {
+	var count CountResult
+	opts.count = &count
+	result, err := c.Search(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+	count.Diagnostics = result.Diagnostics
+	return &count, nil
 }
 
 // Search ranks full-text queries using a refreshed collection-local index.
@@ -254,6 +277,12 @@ func (c *Collection) searchScan(opts SearchOptions, offset int) (*SearchResult, 
 		if ok, err := opts.matches(doc.Frontmatter, doc.Body); err != nil {
 			return nil, err
 		} else if !ok {
+			continue
+		}
+		if opts.count != nil {
+			if pattern == nil || pattern.MatchString(doc.Frontmatter["title"].(string)) || pattern.MatchString(doc.Body) {
+				opts.count.Count++
+			}
 			continue
 		}
 		var match *SearchMatch

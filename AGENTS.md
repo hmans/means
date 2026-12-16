@@ -133,6 +133,10 @@ following its [workflow](issues/MEANS.md).
   A view sort array sets the default order in CLI, MCP and TUI. Explicit
   nonempty sort keys override the view order.
   CLI info --json and MCP info expose views for discovery.
+  List/search --count, MCP count:true and Collection.Count count all matches
+  after filters and the semantic threshold, before pagination. JSON and MCP
+  return only count and diagnostics. Text prints the number on stdout and
+  file diagnostics on stderr.
   CLI --sort accepts bare data paths and @id, @title, @created_at or @updated_at.
   Separate keys with commas or repeat the flag.
   Views, MCP and Go use id, title, created_at, updated_at (compared as instants),

@@ -178,6 +178,10 @@ func TestFullTextFiltersBeforePaging(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	count, err := c.Count(context.Background(), SearchOptions{Query: "needle", Filter: map[string]any{"keep": false}, Limit: 1})
+	if err != nil || count.Count != 103 || len(count.Diagnostics) != 0 {
+		t.Fatalf("count across index pages: %+v %v", count, err)
+	}
 	r, err := c.Search(context.Background(), SearchOptions{Query: "needle", Filter: map[string]any{"keep": true}, Limit: 1})
 	if err != nil || len(r.Documents) != 1 || r.Documents[0].ID != "doc103" || !r.HasMore {
 		t.Fatalf("paging: %+v %v", r, err)

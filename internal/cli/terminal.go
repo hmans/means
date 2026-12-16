@@ -109,13 +109,19 @@ func documentTable(w io.Writer, rows [][]string, diagnostics []collection.Diagno
 		out.WriteString(rendered + "\n")
 	}
 	if len(diagnostics) > 0 {
-		out.WriteString("\n" + lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("203")).Render("Diagnostics") + "\n")
-		for _, d := range diagnostics {
-			out.WriteString(terminalCell(d.Path) + ": " + terminalCell(d.Error) + "\n")
-		}
+		out.WriteString("\n" + renderDiagnostics(diagnostics))
 	}
 	if more {
 		out.WriteString("More " + noun + " available; increase --limit or use --limit 0.\n")
+	}
+	return out.String()
+}
+
+func renderDiagnostics(diagnostics []collection.Diagnostic) string {
+	var out strings.Builder
+	out.WriteString(lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("203")).Render("Diagnostics") + "\n")
+	for _, d := range diagnostics {
+		out.WriteString(terminalCell(d.Path) + ": " + terminalCell(d.Error) + "\n")
 	}
 	return out.String()
 }

@@ -38,9 +38,13 @@ Omit the query to filter only by data. Default limit is 20; 0 returns all.
 or filename order before --limit, after --min-score; ties keep relevance order for
 ranked searches, else ID. Missing/null values sort last. Use priority for
 data.priority and @title for the document title. See list --help.
---json includes metadata and excerpts; --with-body adds bodies. Inspect diagnostics
+--count prints the total after filters and before pagination. Diagnostics go to
+stderr. With --json it returns only count and diagnostics. Zero matches succeed.
+With --count, --columns and --with-body do not affect the output. Both flags
+are still validated, and --with-body requires --json.
+Without --count, --json includes metadata and excerpts; --with-body adds bodies. Inspect diagnostics
 for malformed/duplicate documents; finding no matches still exits successfully.
-JSON returns documents, diagnostics, has_more; hashes are omitted. Invalid arguments
+Standard JSON returns documents, diagnostics, has_more; hashes are omitted. Invalid arguments
 and collection-level failures exit 1. Text search requires all words to match.
 Filter keys name fields directly under data; objects match supplied keys recursively,
 arrays match in full, and a missing field never matches. Quote JSON in shell arguments.
@@ -51,7 +55,8 @@ Integers are int64, other numbers float64. Compile errors, evaluation errors for
 candidate document, and non-boolean results fail the command; guard optional
 fields with ?? or != nil. View filters fail the same way (the TUI instead skips
 and reports failing documents). See docs/guide.md for the language reference.`,
-		Example: `  means search schema --path ./issues --json
+		Example: `  means search schema --path ./issues --count
+  means search schema --path ./issues --json
   means search openai --semantic --min-score 0.3 --path ./issues
   means search "deployment timeout" --literal --path ./memory --json
   means search --path ./issues --filter priority=normal --filter type=feature --json
@@ -87,6 +92,9 @@ and reports failing documents). See docs/guide.md for the language reference.`,
 			columns, err := filters.tableColumns(c, semantic)
 			if err != nil {
 				return err
+			}
+			if filters.count {
+				return opts.writeCount(cmd, c, options)
 			}
 			result, err := c.Search(cmd.Context(), options)
 			if err != nil {

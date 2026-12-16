@@ -104,7 +104,9 @@ not a document; it is excluded from document lists and reads.
    conditions beyond exact `--filter` matches, use `--where` (MCP `where`) with an
    Expr expression such as `data.status in ["todo", "in_progress"]`. To reuse a
    MEANS.md view's filter, pass `--view TITLE` (MCP `view`); `info --json` lists
-   views. Order results
+   views. To count all matches before pagination, use `--count --json` on
+   list or search (MCP `count: true`). Check both `count` and `diagnostics`.
+   Order results
    with `--sort -priority,@title` (MCP `sort: ["-data.priority","title"]`). CLI sort keys
    name data fields or @id, @title, @created_at and @updated_at. Schema enum
    fields sort in declared enum order, so list enums from lowest to highest; list
