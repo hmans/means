@@ -143,7 +143,7 @@ func TestEnumSort(t *testing.T) {
 	for filename, source := range map[string]string{
 		"1.md": "---\nid: a\ntitle: A\ndata: {priority: high, meta: {size: 1}, combined: b}\n---\n",
 		"2.md": "---\nid: b\ntitle: B\ndata: {priority: low, meta: {size: 2}, combined: a}\n---\n",
-		"3.md": "---\nid: c\ntitle: C\ndata: {priority: urgent, meta: {size: 3}}\n---\n",
+		"3.md": "---\nid: c\ntitle: C\ndata: {priority: urgent, meta: {size: 3.0}}\n---\n",
 		"4.md": "---\nid: d\ntitle: D\ndata: {priority: aaa}\n---\n",
 		"5.md": "---\nid: e\ntitle: E\ndata: {priority: normal, meta: {size: 9}}\n---\n",
 		"6.md": "---\nid: f\ntitle: F\ndata: {}\n---\n",
@@ -161,7 +161,7 @@ func TestEnumSort(t *testing.T) {
 		// Enum order through $ref; values outside the enum follow; missing last.
 		{[]string{"data.priority"}, []string{"b", "e", "a", "c", "d", "g", "f", "h"}},
 		{[]string{"-data.priority"}, []string{"c", "a", "e", "b", "g", "d", "f", "h"}},
-		// Nested properties and non-string enums.
+		// Nested numeric enums match 3.0 to 3 in both directions.
 		{[]string{"data.meta.size"}, []string{"c", "a", "b", "e", "d", "f", "g", "h"}},
 		{[]string{"-data.meta.size"}, []string{"b", "a", "c", "e", "d", "f", "g", "h"}},
 		// Combinators are not followed: literal order.

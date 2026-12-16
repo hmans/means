@@ -106,6 +106,8 @@ not a document; it is excluded from document lists and reads.
    MEANS.md view's filter, pass `--view TITLE` (MCP `view`); `info --json` lists
    views. To count all matches before pagination, use `--count --json` on
    list or search (MCP `count: true`). Check both `count` and `diagnostics`.
+   For counts by field, use `--group-by status` (MCP `group_by: "data.status"`).
+   Each document contributes once, including when the field is an array.
    Order results
    with `--sort -priority,@title` (MCP `sort: ["-data.priority","title"]`). CLI sort keys
    name data fields or @id, @title, @created_at and @updated_at. Schema enum

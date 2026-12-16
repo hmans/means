@@ -17,7 +17,7 @@ import (
 
 const idSchema = `{"type":"object","properties":{"id":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_-]*$","maxLength":128,"description":"Stored frontmatter.id, not a filename or path."}},"required":["id"],"additionalProperties":false}`
 
-const countSchema = `"count":{"type":"boolean","description":"Return only count and diagnostics for all matches before pagination, after filters and any semantic score threshold."}`
+const countSchema = `"group_by":{"type":"string","minLength":1,"description":"Count all matches by one field (id, title, created_at, updated_at or data.FIELD with nested paths). Implies count. Returns count, groups of {value,count} in ascending field order, and diagnostics. Missing and null share the last group. Arrays and objects count as whole values."},"count":{"type":"boolean","description":"Return only count and diagnostics for all matches before pagination, after filters and any semantic score threshold."}`
 
 const dateTimeSchema = `"datetime":{"type":"array","description":"ANDed datetime comparisons against @created_at and @updated_at on documents or literal keys under data (a leading @ is reserved for document timestamps), applied before limits in every mode. Values are RFC 3339 strings with timezone and at most 9 fractional digits (no leap seconds or date-only values). Compare instants across offsets; before/after are exclusive, on_or variants inclusive. Missing, non-string or invalid document values do not match. No schema annotation required; exact filter semantics unchanged.","items":{"type":"object","properties":{"field":{"type":"string","minLength":1},"op":{"type":"string","enum":["before","after","on_or_before","on_or_after"]},"value":{"type":"string"}},"required":["field","op","value"],"additionalProperties":false}}`
 
@@ -29,6 +29,7 @@ legacy documents may lack them). Creation takes title and optional data (default
 {}); do not supply id or timestamps.
 List or search documents to find IDs, then read by ID for full bodies.
 Set count:true on either tool for totals and diagnostics before pagination.
+Use group_by with one field such as data.status to include counts per value.
 Use refs to inspect schema-marked outgoing links and backlinks before deleting.
 Search matches all query tokens in any order across title/body, ranks with a title boost,
 and filters frontmatter.data by value. Set literal:true for substring matching.
@@ -192,10 +193,14 @@ func NewWithEmbeddingProgress(path, version string, progress func(string)) (*mcp
 				}
 				where, _ := args["where"].(string)
 				view, _ := args["view"].(string)
-				if args["count"] == true {
-					return c.Count(ctx, collection.SearchOptions{DateTime: dateTimeArg(args), Where: where, View: view, Sort: stringsArg(args, "sort"), Limit: limit})
+				opts := collection.SearchOptions{DateTime: dateTimeArg(args), Where: where, View: view, Sort: stringsArg(args, "sort"), Limit: limit}
+				if field, ok := args["group_by"].(string); ok {
+					return c.GroupBy(ctx, opts, field)
 				}
-				return c.List(ctx, collection.ListOptions{DateTime: dateTimeArg(args), Where: where, View: view, Sort: stringsArg(args, "sort"), Offset: offset, Limit: limit})
+				if args["count"] == true {
+					return c.Count(ctx, opts)
+				}
+				return c.List(ctx, collection.ListOptions{DateTime: opts.DateTime, Where: where, View: view, Sort: opts.Sort, Offset: offset, Limit: limit})
 			},
 		},
 		{
@@ -224,6 +229,9 @@ func NewWithEmbeddingProgress(path, version string, progress func(string)) (*mcp
 					minScore = &n
 				}
 				opts := collection.SearchOptions{Query: query, Filter: filter, DateTime: dateTimeArg(args), Where: where, View: view, Sort: stringsArg(args, "sort"), Limit: limit, Literal: literal, Semantic: semantic, MinScore: minScore}
+				if field, ok := args["group_by"].(string); ok {
+					return c.GroupBy(ctx, opts, field)
+				}
 				if args["count"] == true {
 					return c.Count(ctx, opts)
 				}

@@ -240,8 +240,8 @@ pages:
 			} else if !ok {
 				continue
 			}
-			if opts.count != nil {
-				opts.count.Count++
+			if opts.collect != nil {
+				opts.collect(doc.Frontmatter)
 				continue
 			}
 			hit := SearchHit{ID: doc.ID, Frontmatter: doc.Frontmatter}

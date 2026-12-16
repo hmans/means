@@ -53,6 +53,11 @@ func TestSemanticThresholdCLI(t *testing.T) {
 		if err := Execute(append(args, "--count"), nil, &out, &stderr, "test"); err != nil || json.Unmarshal(out.Bytes(), &count) != nil || count.Count != tt.count {
 			t.Fatalf("semantic count: %s %v", &out, err)
 		}
+		out.Reset()
+		var grouped collection.GroupResult
+		if err := Execute(append(args, "--group-by", "@title"), nil, &out, &stderr, "test"); err != nil || json.Unmarshal(out.Bytes(), &grouped) != nil || grouped.Count != tt.count || len(grouped.Groups) != tt.count {
+			t.Fatalf("semantic groups: %s %v", &out, err)
+		}
 	}
 	var out, stderr bytes.Buffer
 	if err := Execute([]string{"search", "query", "--semantic", "--min-score", "0", "--path", c.Path()}, nil, &out, &stderr, "test"); err != nil {
