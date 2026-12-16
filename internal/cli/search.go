@@ -73,6 +73,7 @@ Matches
 			if err != nil {
 				return err
 			}
+			c = c.WithEmbeddingProgress(opts.embeddingProgress(cmd))
 			var threshold *float64
 			if cmd.Flags().Changed("min-score") {
 				threshold = &minScore

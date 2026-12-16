@@ -1062,7 +1062,7 @@ uses the provider's limit errors rather than a local tokenizer.
 
 When the cache matches the current embedding profile, create and update store
 the vector before writing the document; a cache stored under a different profile
-is left untouched instead, as described under OpenRouter below. API or cache-write
+is left untouched instead, as described under OpenRouter below. API or local cache-write
 errors leave the document unchanged. Delete removes the local vector before
 removing the document, without an API call. Cache and Markdown are separate files,
 not an atomic transaction: a later document-write failure or crash can leave a
@@ -1127,7 +1127,7 @@ in `.gitignore`. Atomic file replacements under `.means/embeddings.lock` protect
 concurrent means operations. Lock waits stop after five seconds with a "busy"
 error; semantic search does not take the lock. Missing, corrupt,
 or obsolete cache data regenerates on demand, potentially incurring API charges;
-permission errors and symlinked cache paths fail. Do not delete cache files while
+permission errors and symlinks in the local cache cause failures. Do not delete cache files while
 embedding operations run. There is no SQLite dependency. Quantized vectors,
 frontmatter sharing, chunking, and hybrid ranking are not implemented yet.
 
@@ -1150,6 +1150,13 @@ identify a standard checkout or linked worktree, only the local cache is used.
 Each `means-embeddings-<profile hash>` directory there contains one checksummed
 file per input hash. Collections in the same repository can reuse identical
 inputs. Separate clones do not share files. The cache stays out of commits.
+
+If a shared entry cannot be read or written, Means continues with the local
+cache. Text commands and MCP report the first access failure per operation
+on stderr. CLI JSON mode suppresses progress messages. Doctor includes the
+warning in its report. Search skips documents with no usable vector. Writes
+and refreshes may need to pay for missing vectors. Once access is restored,
+run `means embed` to share current local vectors again.
 
 Deleting a document or pruning a local cache leaves shared versions available
 to other worktrees. A forced refresh ignores shared vectors until it completes,

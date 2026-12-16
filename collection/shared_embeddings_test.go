@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -126,5 +127,80 @@ func TestSharedVectorIntegrity(t *testing.T) {
 	}
 	if err := s.publish(r); err == nil {
 		t.Fatal("wrote through symlink")
+	}
+}
+
+func TestSharedCacheFailureKeepsLocalEmbeddings(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("requires git")
+	}
+	ctx := t.Context()
+	api := fakeEmbeddingAPI(t)
+	c := embeddingCollection(t)
+	if err := exec.Command("git", "init", "-q", c.Path()).Run(); err != nil {
+		t.Fatal(err)
+	}
+	s, err := c.embeddingStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A regular file in place of the shared directory blocks reads and
+	// writes even when tests run with elevated permissions.
+	if err := os.WriteFile(s.shared, []byte("blocked"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	warnings := 0
+	c = c.WithEmbeddingProgress(func(msg string) {
+		if strings.Contains(msg, "shared embedding cache") {
+			warnings++
+		}
+	})
+	doc, err := c.create(ctx, map[string]any{"title": "fruit"}, "apple")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if warnings != 1 || len(embeddingRecords(t, c)) != 1 {
+		t.Fatalf("create: warnings=%d", warnings)
+	}
+	if _, err := c.Update(ctx, doc.ID, doc.Hash, Patch{Body: new("apple pie")}); err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"car", "boat"} {
+		if _, err := c.WithEmbeddings(nil).create(ctx, map[string]any{"title": title}, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	warnings = 0
+	hits, err := c.Search(ctx, SearchOptions{Semantic: true, Query: "fruit"})
+	if err != nil || len(hits.Documents) != 1 || hits.Documents[0].ID != doc.ID || warnings != 1 {
+		t.Fatalf("search: %+v %v warnings=%d", hits, err, warnings)
+	}
+	report, err := c.Doctor(ctx)
+	if err != nil || !report.Healthy || len(report.Warnings) != 3 || !strings.Contains(report.Warnings[0].Error, "shared embedding cache") {
+		t.Fatalf("doctor: %+v %v", report, err)
+	}
+	warnings = 0
+	if _, err := c.Embed(ctx, EmbedOptions{Force: true}); err != nil {
+		t.Fatal(err)
+	}
+	if warnings != 1 || len(embeddingRecords(t, c)) != 3 {
+		t.Fatalf("forced refresh: warnings=%d", warnings)
+	}
+	before := len(api.inputs)
+	if _, err := c.Embed(ctx, EmbedOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(api.inputs) != before {
+		t.Fatal("retried a paid batch")
+	}
+	if err := os.Remove(s.shared); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Embed(ctx, EmbedOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(s.shared)
+	if err != nil || len(entries) != 3 || len(api.inputs) != before {
+		t.Fatalf("recovery: %d entries, %v", len(entries), err)
 	}
 }

@@ -116,31 +116,47 @@ func (s *embeddingStore) publish(r embeddingRecord) error {
 	return replaceCacheFile(file, append([]byte(sum+"\n"), payload...))
 }
 
+// A broken shared entry must not prevent local checkpoints or hide other
+// usable entries. Report only the first failure per operation.
+func (s *embeddingStore) warnShared(err error) {
+	if s.sharedWarning == "" {
+		s.sharedWarning = fmt.Sprintf("shared embedding cache unavailable for this input, using local cache: %v", err)
+		s.report("Warning: %s", s.sharedWarning)
+	}
+}
+
+func (s *embeddingStore) share(record embeddingRecord) {
+	if err := s.publish(record); err != nil {
+		s.warnShared(err)
+	}
+}
+
 // Reuse only exact inputs. Search and doctor populate this in-memory snapshot
 // without writing it. Embed also exports pre-existing local cache entries.
-func (s *embeddingStore) reuse(id, hash string, export bool) (bool, error) {
+func (s *embeddingStore) reuse(id, hash string, export bool) bool {
 	if s.foreign {
-		return false, nil
+		return false
 	}
 	record, local := s.records[id]
 	local = local && record.Hash == hash
 	if s.rebuilding || (local && !export) {
-		return local, nil
+		return local
 	}
 	vector, err := s.sharedVector(hash)
 	if err != nil {
-		return false, err
+		s.warnShared(err)
+		return local
 	}
 	if local {
 		if vector == nil {
-			return true, s.publish(record)
+			s.share(record)
 		}
-		return true, nil
+		return true
 	}
 	if vector == nil {
-		return false, nil
+		return false
 	}
 	s.records[id] = embeddingRecord{id, hash, vector}
 	s.dirty = true
-	return true, nil
+	return true
 }

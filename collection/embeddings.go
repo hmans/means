@@ -63,7 +63,8 @@ type embeddingHeader struct {
 }
 
 type embeddingStore struct {
-	shared string
+	shared        string
+	sharedWarning string
 	// A failed forced refresh must resume without importing old shared vectors.
 	rebuilding bool
 	progress   func(string)
@@ -293,8 +294,8 @@ func (s *embeddingStore) upsert(id string, frontmatter map[string]any, body stri
 	}
 	input := embeddingInput(frontmatter, body)
 	hash := contentHash(input)
-	if ok, err := s.reuse(id, hash, false); err != nil || ok {
-		return err
+	if s.reuse(id, hash, false) {
+		return nil
 	}
 	s.report("Embedding document %q using %s (%s)", id, s.cfg.Model, s.cfg.Provider)
 	vector, err := s.embed(input)
@@ -302,9 +303,7 @@ func (s *embeddingStore) upsert(id string, frontmatter map[string]any, body stri
 		return err
 	}
 	s.records[id] = embeddingRecord{id, hash, vector}
-	if err := s.publish(s.records[id]); err != nil {
-		return err
-	}
+	s.share(s.records[id])
 	s.generated++
 	s.dirty = true
 	return nil
@@ -473,9 +472,7 @@ func (c *Collection) reconcileEmbeddings(s *embeddingStore) (*ListResult, error)
 	var pending []DocumentSummary
 	for _, doc := range result.Documents {
 		seen[doc.ID] = true
-		if ok, err := s.reuse(doc.ID, contentHash(embeddingInput(doc.Frontmatter, *doc.Body)), true); err != nil {
-			return nil, err
-		} else if !ok {
+		if !s.reuse(doc.ID, contentHash(embeddingInput(doc.Frontmatter, *doc.Body)), true) {
 			pending = append(pending, doc)
 		}
 	}
@@ -503,13 +500,13 @@ func (c *Collection) reconcileEmbeddings(s *embeddingStore) (*ListResult, error)
 		// once per batch. A later failure preserves all completed batches.
 		for i, doc := range batch {
 			s.records[doc.ID] = embeddingRecord{doc.ID, contentHash(inputs[i]), vectors[i]}
-			if err := s.publish(s.records[doc.ID]); err != nil {
-				return nil, err
-			}
 		}
 		s.dirty = true
 		if err := s.save(); err != nil {
 			return nil, err
+		}
+		for _, doc := range batch {
+			s.share(s.records[doc.ID])
 		}
 		s.generated += len(batch)
 		s.report("Embedded %d/%d documents", end, len(pending))
@@ -545,9 +542,7 @@ func (c *Collection) searchSemantic(opts SearchOptions) (*SearchResult, error) {
 	result := &SearchResult{Documents: []SearchHit{}, Diagnostics: listed.Diagnostics}
 	var candidates []DocumentSummary
 	for _, doc := range listed.Documents {
-		if ok, err := s.reuse(doc.ID, contentHash(embeddingInput(doc.Frontmatter, *doc.Body)), false); err != nil {
-			return nil, err
-		} else if !ok {
+		if !s.reuse(doc.ID, contentHash(embeddingInput(doc.Frontmatter, *doc.Body)), false) {
 			continue
 		}
 		if ok, err := opts.matches(doc.Frontmatter, *doc.Body); err != nil {

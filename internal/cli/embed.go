@@ -33,7 +33,8 @@ in the environment. MEANS_EMBEDDING_BASE_URL and MEANS_EMBEDDING_API_KEY overrid
 the provider endpoint and key. Changing provider/model/dimensions/endpoint makes
 stored vectors stale. Move legacy MEANS.md embeddings into the user config.
 Enabled create/update/edit operations maintain vectors before saving documents;
-API/cache failures prevent writes. Delete removes its local vector without an API call.
+API and local cache failures prevent writes. Shared cache access failures
+allow local use. Delete removes its local vector without an API call.
 Text reports counts and diagnostics; JSON returns documents, diagnostics, has_more.
 Malformed documents are skipped with diagnostics; API/config/filesystem errors exit 1.`,
 		Example: "  means embed --path ./memory --json\n  means embed --force --path ./memory\n  means search --semantic \"why did we choose Go\" --path ./memory --json",
