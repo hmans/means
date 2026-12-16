@@ -149,7 +149,7 @@ func openBugs(ctx context.Context) (*collection.ListResult, error) {
 - Use `@created_at` or `@updated_at` in `DateTimeFilter.Field` for document
   timestamps. A plain key such as `updated_at` selects `data.updated_at`.
   Documents without a valid timestamp do not match that comparison.
-- Use [frontmatter paths](guide.md#sorting) in `Sort`, such as `-data.priority`
+- Use [frontmatter paths](guide.md#field-names-across-interfaces) in `Sort`, such as `-data.priority`
   or `created_at`. A nonempty slice replaces the view order. Without either
   sort, the operation keeps its default order. Ranked searches use relevance
   to break ties.
@@ -163,15 +163,74 @@ Both methods return per-document `Diagnostics` separately from fatal errors and 
 diagnosed even outside a requested list page. Full-text search updates disposable
 caches under `.means/`; it needs write access there.
 
-Use `issues.Count(ctx, collection.SearchOptions{View: "Open work"})` for the
-total before pagination. Supply `Query` and other search options to count
-search matches, including any semantic score threshold. Check both `Count`
-and `Diagnostics` on the returned `CountResult`.
+### Inspect links and summarize matches
 
-Use `issues.GroupBy(ctx, collection.SearchOptions{View: "Open work"}, "data.priority")`
-to get the same total and diagnostics plus `Groups` in ascending field order.
-Each `Group` has a `Value` and a `Count`. A nil value covers missing and null
-fields. See [grouping matches](guide.md#grouping-matches) for value semantics.
+Run this example from the repository root. It shows who links to issue
+`wmayv`, counts open bugs and groups all open work by priority. The two
+views come from [the issues collection](../issues/MEANS.md).
+
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "log"
+
+    "github.com/hmans/means/collection"
+)
+
+func main() {
+    ctx := context.Background()
+    issues, err := collection.Load("./issues")
+    if err != nil {
+        log.Fatal(err)
+    }
+    links, err := issues.Refs(ctx, "wmayv")
+    if err != nil {
+        log.Fatal(err)
+    }
+    check(links.Diagnostics)
+    for _, link := range links.Incoming {
+        fmt.Printf("%s links to %s at %s\n", link.ID, links.ID, link.Field)
+    }
+
+    bugs, err := issues.Count(ctx, collection.SearchOptions{View: "Open bugs"})
+    if err != nil {
+        log.Fatal(err)
+    }
+    check(bugs.Diagnostics)
+    fmt.Println("Open bugs", bugs.Count)
+
+    work, err := issues.GroupBy(ctx, collection.SearchOptions{View: "Open work"}, "data.priority")
+    if err != nil {
+        log.Fatal(err)
+    }
+    check(work.Diagnostics)
+    fmt.Println("Open work", work.Count)
+    for _, group := range work.Groups {
+        fmt.Println(group.Value, group.Count)
+    }
+}
+
+func check(diagnostics []collection.Diagnostic) {
+    for _, d := range diagnostics {
+        log.Printf("%s: %s", d.Path, d.Error)
+    }
+}
+```
+
+`Count` and `GroupBy` use `SearchOptions`. Leave `Query` empty to count list
+matches or supply a query to count search matches. Both totals include all
+matches after filters and the semantic score threshold, before pagination.
+If you need groups and a total for the same query, use `GroupBy` alone.
+Its `Count` already contains the total.
+
+Use [frontmatter paths](guide.md#field-names-across-interfaces) such as
+`data.priority` or `title`. Groups follow ascending field order. A nil
+`Value` covers missing and null fields. See [grouping matches](guide.md#grouping-matches).
+
+### Validation and diagnostics
 
 Creation, validation, updates, and list/search filters accept JSON-compatible Go
 values such as `int` and `[]string`. Public operations normalize them to the same

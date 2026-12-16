@@ -13,9 +13,10 @@ or other tools. No managed daemon is required.
 means is in early development. It includes:
 
 - Document creation, editing, and deletion with stable IDs and stale-write checks.
-- Full-text search, metadata filters and sorting, and opt-in semantic search.
-- An interactive terminal browser with Markdown previews.
-- Schema validation, document references, backlinks and collection diagnostics.
+- Full-text search, metadata filters, sorting and opt-in semantic search.
+- Custom table columns, total counts and [counts by field](docs/guide.md#grouping-matches).
+- A terminal browser with Markdown previews and links to related documents.
+- Schema validation, [references and backlinks](docs/guide.md#document-references), and collection diagnostics.
 - JSON input/output and a stdio MCP server.
 - A public Go package for direct collection access.
 
@@ -74,7 +75,10 @@ Use `means edit <id> --path ./notes` to open a note in your editor.
 
 Learn more:
 
-- [Upgrade from 0.6 to 0.7](docs/guide.md#upgrading-from-06-to-07) before writing to a shared collection.
+- [Upgrade from 0.7 to 0.8](docs/guide.md#upgrading-from-07-to-08) for changes to tables,
+  sorting and reference checks.
+- If you still use 0.6, read the [0.7 migration steps](docs/guide.md#upgrading-from-06-to-07)
+  before writing to a shared collection.
 - [Usage guide](docs/guide.md) for collection design, search, and MCP setup.
 - [Go integration guide](docs/go.md): use means from Go applications.
 - `means help <command>`: command details and examples.
