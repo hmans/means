@@ -18,9 +18,11 @@ func newListCommand(opts *options) *cobra.Command {
 data, datetime flags to compare RFC 3339 timestamps, or --where for an Expr
 expression (same language as MEANS.md views). --view TITLE applies a MEANS.md
 app.views filter and default order by exact title. --sort overrides the view order.
-Text tables use the view columns or default to ID and title. See info --json for views.
---columns KEY[,KEY...] replaces table columns in order. Use data paths (dots nest)
-or @id, @title, @created_at, @updated_at. Repeat the flag to add more columns.
+Text tables default to ID and title. When a view specifies columns, the CLI
+prepends ID if the view omits it. See info --json for views.
+--columns KEY[,KEY...] replaces all columns, including ID. Use data paths
+(dots nest) or @id, @title, @created_at, @updated_at. Repeat the flag or
+quote lists with spaces, as in --columns "@title, status".
 Missing and null values show as a dash. Column selection leaves JSON unchanged.
 Filters combine with AND
 before --offset (default 0) and --limit (default 20; 0 means all remaining).

@@ -27,9 +27,12 @@ Run embed to refresh vectors. --min-score applies only to semantic search.
 Combine --filter KEY=VALUE, RFC 3339 datetime flags, --view, and --where with AND
 before --limit. --view TITLE applies a MEANS.md app.views filter and default order
 by exact title. --sort overrides the view order. Unknown titles fail and list available views (info --json shows them).
-Text tables use the view columns or default to ID and title. --columns KEY[,KEY...]
-replaces them with data paths (dots nest) or @id, @title, @created_at, @updated_at.
-Repeat the flag to add columns. Semantic tables always include SCORE. JSON is unchanged.
+Text tables default to ID and title. When a view specifies columns, the CLI
+prepends ID if the view omits it.
+--columns KEY[,KEY...] replaces all columns, including ID. Use data paths
+(dots nest) or @id, @title, @created_at, @updated_at. Repeat the flag or
+quote lists with spaces, as in --columns "@title, status".
+Semantic tables always include SCORE. Column selection leaves JSON unchanged.
 Omit the query to filter only by data. Default limit is 20; 0 returns all.
 --sort KEY[,KEY...] (data fields, @id, @title, @created_at, @updated_at) replaces relevance
 or filename order before --limit, after --min-score; ties keep relevance order for

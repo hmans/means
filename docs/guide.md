@@ -604,9 +604,13 @@ view or skipping the document. Omit `--view` to see **All documents**.
 
 #### Table columns
 
-The CLI uses the selected view's `columns` in order. Without a view or with
-empty columns, tables show ID and title. Use `--columns` to replace the entire
-selection. Separate fields with commas or repeat the flag.
+The CLI uses the selected view's `columns` in order. If the view omits `id`,
+the CLI adds it at the start so you can use the ID with `show`, `set` or `refs`.
+Without a view or with empty columns, tables show ID and title.
+
+Use `--columns` to replace the entire selection, including the ID. Separate
+fields with commas or repeat the flag. Quote the list if it contains spaces,
+as in `--columns "@title, status"`.
 
 ```sh
 means list --path ./issues --view "Open work" --columns @id,@title,status,priority

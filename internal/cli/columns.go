@@ -18,6 +18,7 @@ func (f *filterFlags) tableColumns(c *collection.Collection, semantic bool) (tab
 	var keys []string
 	for _, group := range f.columns {
 		for raw := range strings.SplitSeq(group, ",") {
+			raw = strings.TrimSpace(raw)
 			key, ok := cliField(raw)
 			if !ok || strings.HasPrefix(raw, "-") || terminalCell(raw) != raw {
 				return columns, fmt.Errorf("invalid --columns field %q: use a data path, @id, @title, @created_at or @updated_at", raw)
@@ -31,6 +32,9 @@ func (f *filterFlags) tableColumns(c *collection.Collection, semantic bool) (tab
 			return columns, err
 		}
 		keys = view.Columns
+		if len(keys) > 0 && !slices.Contains(keys, "id") {
+			keys = slices.Insert(keys, 0, "id")
+		}
 	}
 	if len(keys) == 0 {
 		keys = []string{"id", "title"}

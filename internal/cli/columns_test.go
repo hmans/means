@@ -14,6 +14,8 @@ func TestListAndSearchColumns(t *testing.T) {
   - title: Work
     filter: data.status == "open"
     columns: [title, data.status, data.owner.name]
+  - title: Custom
+    columns: [title, id, data.status]
   - title: Default`)
 	for name, source := range map[string]string{
 		"first.md":  "---\nid: doc1\ntitle: Example\ndata: {status: open, owner.name: literal, owner: {name: Ada}, title: Label, tags: [one, two], count: 9007199254740993, empty: null}\n---\nbody",
@@ -45,9 +47,19 @@ func TestListAndSearchColumns(t *testing.T) {
 		}
 		check(run("--view", "Default", "--limit", "1"), "ID TITLE", "Diagnostics", "More ")
 		view := run("--view", "Work")
-		check(view, "TITLE STATUS OWNER.NAME", "Example open literal", "broken.md")
-		if strings.Contains(view, "doc1") || strings.Contains(view, "Hidden") {
-			t.Fatalf("unexpected ID or filtered document: %s", view)
+		check(view, "ID TITLE STATUS OWNER.NAME", "doc1 Example open literal", "broken.md")
+		if strings.Contains(view, "Hidden") {
+			t.Fatalf("unexpected filtered document: %s", view)
+		}
+		custom := run("--view", "Custom")
+		check(custom, "TITLE ID STATUS", "Example doc1 open")
+		if strings.Count(custom, "doc1") != 1 {
+			t.Fatalf("duplicate ID: %s", custom)
+		}
+		override := run("--view", "Work", "--columns", " @title , status ")
+		check(override, "TITLE STATUS", "Example open")
+		if strings.Contains(override, "doc1") {
+			t.Fatalf("unexpected ID with explicit columns: %s", override)
 		}
 		check(run("--view", "Work", "--columns", "owner.name,@id", "--columns", "title,@title"), "OWNER.NAME ID DATA.TITLE TITLE", "Ada doc1 Label Example")
 		check(run("--view", "Work", "--columns", "tags,count,empty,missing,@created_at,@updated_at"), `["one","two"] 9007199254740993 — — — —`)
@@ -60,7 +72,7 @@ func TestListAndSearchColumns(t *testing.T) {
 func TestInvalidColumns(t *testing.T) {
 	c := tuiTestCollection(t)
 	for _, command := range []string{"list", "search"} {
-		for _, fields := range []string{"", "@unknown", "a..b", "status,", "-@id", "status\nname"} {
+		for _, fields := range []string{"", "@unknown", "a..b", "status,", "status,  ,type", "-@id", "status\nname"} {
 			var out, stderr bytes.Buffer
 			err := Execute([]string{command, "--path", c.Path(), "--columns", fields}, nil, &out, &stderr, "test")
 			if err == nil || !strings.Contains(stderr.String(), "--columns") || out.Len() != 0 {

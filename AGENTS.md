@@ -127,7 +127,8 @@ following its [workflow](issues/MEANS.md).
   List/search also accept a view title (CLI --view, MCP view): exact app.views lookup,
   unknown titles fail listing available views. Its filter ANDs like where with the
   same strict errors (the TUI instead skips and reports). CLI text tables use
-  view columns (direct data keys) unless --columns overrides them with bare data
+  view columns (direct data keys) and prepend a missing ID. Explicit --columns
+  replaces the selection, including the ID, with bare data
   paths (dots nest) or @ document fields. JSON and MCP retain all metadata.
   A view sort array sets the default order in CLI, MCP and TUI. Explicit
   nonempty sort keys override the view order.
