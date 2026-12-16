@@ -657,6 +657,35 @@ With `--json`, the result contains only `count` and `diagnostics`, for example
 `{"count":0,"diagnostics":[]}`. MCP `list` and `search` return the same fields
 when you pass `"count": true`. Check diagnostics before relying on the total.
 
+### Grouping matches
+
+Use `--group-by` on `list` or `search` to count documents by one field.
+It implies `--count`. All filters and the semantic score threshold apply
+before grouping. The total and groups cover every match, regardless of
+`--limit` or `--offset`.
+
+```sh
+means list --path ./issues --view "Open work" --group-by priority
+means search schema --path ./issues --group-by status --json
+```
+
+Use a data path such as `owner.name` or a document field such as `@title`.
+Groups use ascending [field order](#sorting), including schema enum order.
+Document sorting and view columns do not change the groups. Use one field
+without a direction prefix.
+
+Each document contributes to one group. Missing fields and explicit nulls
+share the last group, shown as `null`. Strings, numbers and booleans stay
+distinct. Equal numbers such as `1` and `1.0` share a group. Arrays and
+objects count as whole values. Array order matters and object key order
+does not. A tags array therefore groups documents by the complete tag list.
+
+Text shows a value and count table followed by file diagnostics. JSON adds
+a `groups` array to the count result. Each entry has a typed `value` and an
+integer `count`. No matches returns `{"count":0,"groups":[],"diagnostics":[]}`
+if all files are valid. MCP `list` and `search` accept `group_by` with a
+frontmatter path such as `data.status` or `title`.
+
 ### Document output
 
 Without `--json`, `list` and `search` show [tables](#table-columns) followed

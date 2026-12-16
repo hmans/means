@@ -33,11 +33,17 @@ mixed types order booleans, numbers, strings, arrays, objects; ID breaks ties.
 Fields with a schema enum sort in enum order (other values follow).
 Offset skips valid matching documents; both values must be zero or greater.
 Filter values can be strings or JSON; quote shell arguments containing JSON.
---count prints the total after filters and before pagination. Diagnostics go to
+--group-by FIELD counts matches per value before pagination. Use one data path
+(dots nest) or @id, @title, @created_at, @updated_at. It implies --count.
+Groups follow ascending field order including schema enums. Missing and null
+share the last group. Arrays and objects count as whole values. JSON returns
+count, groups (value and count), and diagnostics. Text shows a table followed
+by diagnostics. Document sort and column options do not change the groups.
+--count alone prints the total after filters and before pagination. Diagnostics go to
 stderr. With --json it returns only count and diagnostics. Zero matches succeed.
 With --count, --columns and --with-body do not affect the output. Both flags
 are still validated, and --with-body requires --json.
-Without --count, --json includes metadata; --with-body adds bodies. Malformed documents and duplicate
+For document results, --json includes metadata; --with-body adds bodies. Malformed documents and duplicate
 IDs appear in diagnostics regardless of offset or limit.
 Use doctor for schema validation. View a result with show <id>.
 Standard JSON returns documents, diagnostics, has_more; hashes are omitted. has_more means
@@ -45,7 +51,8 @@ valid matches remain after this page. Each call scans current files; changes bet
 calls can shift pages. Per-document diagnostics still exit 0; collection-level
 errors exit 1. Nested MEANS.md directories
 are separate collections; hidden paths and symlinks are ignored.`,
-		Example: `  means list --view "Open work" --path ./issues --count
+		Example: `  means list --view "Open work" --group-by priority --path ./issues
+  means list --view "Open work" --path ./issues --count
   means list --path ./memory --json
   means list --path ./memory --offset 20 --limit 20 --json
   means list --path ./memory --limit 0 --json
@@ -75,6 +82,9 @@ are separate collections; hidden paths and symlinks are ignored.`,
 			columns, err := filters.tableColumns(c, false)
 			if err != nil {
 				return err
+			}
+			if len(filters.groupBy) > 0 {
+				return opts.writeGroups(cmd, c, parsed, filters.groupBy)
 			}
 			if filters.count {
 				return opts.writeCount(cmd, c, parsed)

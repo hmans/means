@@ -137,6 +137,10 @@ following its [workflow](issues/MEANS.md).
   after filters and the semantic threshold, before pagination. JSON and MCP
   return only count and diagnostics. Text prints the number on stdout and
   file diagnostics on stderr.
+  List/search --group-by FIELD, MCP group_by and Collection.GroupBy use the
+  same matches as count. Group by one field in ascending field order, including
+  enums. Missing and null share the last group. Arrays and objects count as
+  whole values. JSON and MCP add groups of {value, count} to the count result.
   CLI --sort accepts bare data paths and @id, @title, @created_at or @updated_at.
   Separate keys with commas or repeat the flag.
   Views, MCP and Go use id, title, created_at, updated_at (compared as instants),

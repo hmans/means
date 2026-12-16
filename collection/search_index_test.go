@@ -178,6 +178,10 @@ func TestFullTextFiltersBeforePaging(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	grouped, err := c.GroupBy(context.Background(), SearchOptions{Query: "needle", Limit: 1}, "data.keep")
+	if err != nil || grouped.Count != 105 || len(grouped.Groups) != 2 || grouped.Groups[0].Count != 103 || grouped.Groups[1].Count != 2 {
+		t.Fatalf("groups across index pages: %+v %v", grouped, err)
+	}
 	count, err := c.Count(context.Background(), SearchOptions{Query: "needle", Filter: map[string]any{"keep": false}, Limit: 1})
 	if err != nil || count.Count != 103 || len(count.Diagnostics) != 0 {
 		t.Fatalf("count across index pages: %+v %v", count, err)

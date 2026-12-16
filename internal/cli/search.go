@@ -38,11 +38,17 @@ Omit the query to filter only by data. Default limit is 20; 0 returns all.
 or filename order before --limit, after --min-score; ties keep relevance order for
 ranked searches, else ID. Missing/null values sort last. Use priority for
 data.priority and @title for the document title. See list --help.
---count prints the total after filters and before pagination. Diagnostics go to
+--group-by FIELD counts matches per value before pagination. Use one data path
+(dots nest) or @id, @title, @created_at, @updated_at. It implies --count.
+Groups follow ascending field order including schema enums. Missing and null
+share the last group. Arrays and objects count as whole values. JSON returns
+count, groups (value and count), and diagnostics. Text shows a table followed
+by diagnostics. Document sort and column options do not change the groups.
+--count alone prints the total after filters and before pagination. Diagnostics go to
 stderr. With --json it returns only count and diagnostics. Zero matches succeed.
 With --count, --columns and --with-body do not affect the output. Both flags
 are still validated, and --with-body requires --json.
-Without --count, --json includes metadata and excerpts; --with-body adds bodies. Inspect diagnostics
+For document results, --json includes metadata and excerpts; --with-body adds bodies. Inspect diagnostics
 for malformed/duplicate documents; finding no matches still exits successfully.
 Standard JSON returns documents, diagnostics, has_more; hashes are omitted. Invalid arguments
 and collection-level failures exit 1. Text search requires all words to match.
@@ -55,7 +61,8 @@ Integers are int64, other numbers float64. Compile errors, evaluation errors for
 candidate document, and non-boolean results fail the command; guard optional
 fields with ?? or != nil. View filters fail the same way (the TUI instead skips
 and reports failing documents). See docs/guide.md for the language reference.`,
-		Example: `  means search schema --path ./issues --count
+		Example: `  means search schema --group-by status --path ./issues
+  means search schema --path ./issues --count
   means search schema --path ./issues --json
   means search openai --semantic --min-score 0.3 --path ./issues
   means search "deployment timeout" --literal --path ./memory --json
@@ -92,6 +99,9 @@ and reports failing documents). See docs/guide.md for the language reference.`,
 			columns, err := filters.tableColumns(c, semantic)
 			if err != nil {
 				return err
+			}
+			if len(filters.groupBy) > 0 {
+				return opts.writeGroups(cmd, c, options, filters.groupBy)
 			}
 			if filters.count {
 				return opts.writeCount(cmd, c, options)

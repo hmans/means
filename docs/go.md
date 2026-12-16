@@ -168,6 +168,11 @@ total before pagination. Supply `Query` and other search options to count
 search matches, including any semantic score threshold. Check both `Count`
 and `Diagnostics` on the returned `CountResult`.
 
+Use `issues.GroupBy(ctx, collection.SearchOptions{View: "Open work"}, "data.priority")`
+to get the same total and diagnostics plus `Groups` in ascending field order.
+Each `Group` has a `Value` and a `Count`. A nil value covers missing and null
+fields. See [grouping matches](guide.md#grouping-matches) for value semantics.
+
 Creation, validation, updates, and list/search filters accept JSON-compatible Go
 values such as `int` and `[]string`. Public operations normalize them to the same
 representation used by stored documents. `MatchesFilter` is a lower-level helper:

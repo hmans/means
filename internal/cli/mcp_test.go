@@ -175,6 +175,16 @@ func TestMCPToolsOverStdio(t *testing.T) {
 					t.Fatalf("%s count: %v", name, counted)
 				}
 				call(name, `{"count":"true"}`, true)
+				grouped := call(name, strings.Replace(args, `"count":true`, `"group_by":"title"`, 1), false)
+				groups := grouped["groups"].([]any)
+				if len(groups) != 1 || grouped["count"] != counted["count"] || len(grouped["diagnostics"].([]any)) != 1 {
+					t.Fatalf("%s groups: %v", name, grouped)
+				}
+				group := groups[0].(map[string]any)
+				if group["value"] != "Another document" || group["count"] != counted["count"] {
+					t.Fatal(group)
+				}
+				call(name, `{"group_by":"@title"}`, true)
 			}
 			listed = call("list", `{"limit":0}`, false)
 			if len(listed["documents"].([]any)) != 21 || listed["has_more"] != false || len(listed["diagnostics"].([]any)) != 1 {

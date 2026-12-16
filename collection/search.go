@@ -70,8 +70,8 @@ type SearchOptions struct {
 	// vectors are skipped. Use Collection.Embed to refresh those vectors.
 	Semantic bool
 
-	// count collects matches instead of building document results.
-	count *CountResult
+	// collect receives each match before pagination instead of building document results.
+	collect func(map[string]any)
 }
 
 // DefaultSemanticMinScore is the inclusive cosine threshold used when
@@ -128,7 +128,7 @@ type CountResult struct {
 // and WithBody do not affect the count. Options are validated as for Search.
 func (c *Collection) Count(ctx context.Context, opts SearchOptions) (*CountResult, error) {
 	var count CountResult
-	opts.count = &count
+	opts.collect = func(map[string]any) { count.Count++ }
 	result, err := c.Search(ctx, opts)
 	if err != nil {
 		return nil, err
@@ -279,9 +279,9 @@ func (c *Collection) searchScan(opts SearchOptions, offset int) (*SearchResult, 
 		} else if !ok {
 			continue
 		}
-		if opts.count != nil {
+		if opts.collect != nil {
 			if pattern == nil || pattern.MatchString(doc.Frontmatter["title"].(string)) || pattern.MatchString(doc.Body) {
-				opts.count.Count++
+				opts.collect(doc.Frontmatter)
 			}
 			continue
 		}
