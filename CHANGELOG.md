@@ -1,5 +1,20 @@
 # means Changelog
 
+## 0.8.0
+
+### Fixes
+
+- `refs`, the TUI and `doctor` now use all matching `anyOf` branches and the single matching `oneOf` branch. For conditional schemas, only the selected `then` or `else` branch contributes links. Markers in the `if` condition no longer create links. Each field appears once. ([#71](https://github.com/hmans/means/pull/71))
+
+### Features
+
+- Use `means list --count` or `means search --count` to get the total number of matching documents before pagination. JSON and MCP (`count: true`) return the total with file diagnostics so you can spot excluded documents. ([#67](https://github.com/hmans/means/pull/67))
+- Git worktrees now reuse embeddings for matching titles and bodies. Run `means embed` once in an existing checkout to share its cached vectors without paying to regenerate them. ([#73](https://github.com/hmans/means/pull/73))
+- Use `--columns @id,@title,status` with `list` and `search` to choose which fields appear in text tables. Tables now use the selected view’s columns and put the document ID first if the view omits it. JSON and MCP results still include all metadata. ([#66](https://github.com/hmans/means/pull/66))
+- Use `means refs <id>` or the read-only MCP `refs` tool to see which documents link to an ID and where it links. Each result includes the source field and the other document’s ID and title. Unresolved targets stay visible so you can check links before deleting or moving documents. ([#64](https://github.com/hmans/means/pull/64))
+- Use `means list --group-by priority` or `means search schema --group-by status` to see counts per field value across all matches. JSON and MCP (`group_by`) include the total, groups and file diagnostics. Sorting and grouping now match equivalent numbers such as `2` and `2.0` to the same enum entry. ([#68](https://github.com/hmans/means/pull/68))
+- Press `l` or click Links in `means tui` to browse outgoing references and backlinks. Follow a link with Enter, even outside the current filters, and use Esc to return to the previous document. Unresolved targets remain visible. ([#69](https://github.com/hmans/means/pull/69))
+
 ## 0.7.0
 
 ### Fixes
