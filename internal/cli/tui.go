@@ -267,6 +267,7 @@ func (m *tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.evaluating = false
+		previewID := m.previewHit.ID
 		id, offset, dataOffset, top := "", m.offset, m.dataOffset, m.listTop
 		if len(m.docs) > 0 {
 			id = m.docs[m.selected].ID
@@ -279,7 +280,7 @@ func (m *tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.filterText(query)
 		if m.mode == "diagnostics" {
 			m.offset = min(offset, max(0, len(m.diagnosticLines())-m.pageHeight()))
-		} else if len(m.docs) > 0 && m.docs[m.selected].ID == id {
+		} else if previewID != "" && m.previewHit.ID == previewID {
 			m.offset = min(offset, m.previewMaxOffset())
 			m.dataOffset = min(dataOffset, m.previewDataMaxOffset())
 		}
@@ -324,6 +325,7 @@ func (m *tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.background && m.app != nil && msg.app != nil && m.app.source == msg.app.source && reflect.DeepEqual(m.all, msg.all.Documents) && reflect.DeepEqual(m.diagnostics, msg.all.Diagnostics) && reflect.DeepEqual(m.fields, msg.fields) {
 			return m, next
 		}
+		previewID := m.previewHit.ID
 		id, offset, dataOffset, listTop := "", m.offset, m.dataOffset, m.listTop
 		if len(m.docs) > 0 {
 			id = m.docs[m.selected].ID
@@ -343,7 +345,7 @@ func (m *tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		evaluate := m.filterData()
 		if m.mode == "diagnostics" {
 			m.offset = min(offset, max(0, len(m.diagnosticLines())-m.pageHeight()))
-		} else if len(m.docs) > 0 && m.docs[m.selected].ID == id {
+		} else if previewID != "" && m.previewHit.ID == previewID {
 			m.offset = min(offset, m.previewMaxOffset())
 			m.dataOffset = min(dataOffset, m.previewDataMaxOffset())
 		}
@@ -700,6 +702,14 @@ func (m *tuiModel) navigationHeight() int {
 	return max(1, g.content.h-2)
 }
 
+func (m *tuiModel) selectDocument(index int) {
+	if index != m.selected {
+		m.dataOffset = 0
+	}
+	m.selected, m.offset = index, 0
+	m.renderPreview()
+}
+
 func (m *tuiModel) move(delta int) {
 	if m.mode == "diagnostics" {
 		m.offset = max(0, min(max(0, len(m.diagnosticLines())-m.pageHeight()), m.offset+delta))
@@ -710,10 +720,8 @@ func (m *tuiModel) move(delta int) {
 			m.offset = max(0, min(m.previewMaxOffset(), m.offset+delta))
 		}
 	} else {
-		m.selected = max(0, min(max(0, len(m.docs)-1), m.selected+delta))
+		m.selectDocument(max(0, min(max(0, len(m.docs)-1), m.selected+delta)))
 		m.listTop = tuiKeepVisible(m.selected, m.listTop, m.pageHeight(), len(m.docs))
-		m.offset = 0
-		m.renderPreview()
 	}
 }
 
@@ -932,6 +940,7 @@ func (m *tuiModel) renderPreview() {
 		m.dataOffset = min(m.dataOffset, m.previewDataMaxOffset())
 	}()
 	var hit collection.SearchHit
+
 	for len(m.trail) > 0 {
 		last := m.trail[len(m.trail)-1]
 		var ok bool
@@ -939,8 +948,7 @@ func (m *tuiModel) renderPreview() {
 			break
 		}
 		// A refresh removed the target. Fall back to the nearest live parent.
-		m.trail = m.trail[:len(m.trail)-1]
-		m.previewFocus, m.dataFocus = last.previewFocus, last.dataFocus
+		m.popLink()
 	}
 	if len(m.trail) == 0 && len(m.docs) > 0 {
 		hit = m.docs[m.selected]
@@ -956,9 +964,6 @@ func (m *tuiModel) renderPreview() {
 	// Compare the content as well as the ID so that snapshot cannot stay cached.
 	if reflect.DeepEqual(m.previewHit, hit) && m.previewColumns == width {
 		return
-	}
-	if m.previewHit.ID != hit.ID {
-		m.dataOffset = 0
 	}
 	m.previewHit, m.previewColumns = hit, width
 	body := ""

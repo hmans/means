@@ -23,13 +23,13 @@ type tuiLinksLoaded struct {
 
 func (m *tuiModel) openLinks() tea.Cmd {
 	id := m.previewHit.ID
-	if id == "" || (m.mode == "links" && id != m.linkSource) {
+	if id == "" || (m.mode == "links" && m.linkSource != "" && id != m.linkSource) {
 		m.mode = "documents"
 		return nil
 	}
 	if m.mode != "links" {
 		m.pickerQuery, m.linkSelection = "", ""
-		m.linkSource = id
+		m.linkSource = ""
 	} else if len(m.choices) > 0 {
 		m.linkSelection = m.choices[m.choice].label
 	}
@@ -42,6 +42,8 @@ func (m *tuiModel) openLinks() tea.Cmd {
 		// The pending view evaluation will reopen Links for the new snapshot.
 		return nil
 	}
+	// Bind a new picker only once the view has selected its document.
+	m.linkSource = id
 	request, path := m.linkRequest, m.path
 	return func() tea.Msg {
 		c, err := collection.Load(path)
@@ -113,12 +115,15 @@ func (m *tuiModel) followLink(ref collection.Reference) {
 	m.renderPreview()
 }
 
-func (m *tuiModel) backLink() {
+func (m *tuiModel) popLink() {
 	last := len(m.trail) - 1
 	visit := m.trail[last]
 	m.trail = m.trail[:last]
 	m.previewFocus, m.dataFocus = visit.previewFocus, visit.dataFocus
+	m.offset, m.dataOffset = visit.offset, visit.dataOffset
+}
+
+func (m *tuiModel) backLink() {
+	m.popLink()
 	m.renderPreview()
-	m.offset = min(visit.offset, m.previewMaxOffset())
-	m.dataOffset = min(visit.dataOffset, m.previewDataMaxOffset())
 }

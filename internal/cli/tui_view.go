@@ -279,8 +279,7 @@ func (m *tuiModel) mouse(mouse tea.Mouse, wheel bool) tea.Cmd {
 	if list {
 		index := m.listTop + mouse.Y - g.list.y - 1
 		if index < len(m.docs) {
-			m.selected, m.offset = index, 0
-			m.renderPreview()
+			m.selectDocument(index)
 		}
 	}
 	return nil

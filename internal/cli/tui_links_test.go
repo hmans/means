@@ -31,7 +31,7 @@ app:
 	}
 	for id, fields := range map[string]string{
 		"alpha": "parent: beta, related: [missing], plain: gamma",
-		"beta":  "parent: gamma",
+		"beta":  "parent: gamma, values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]",
 		"gamma": "parent: alpha",
 	} {
 		source := "---\nid: " + id + "\ntitle: Document " + id + "\ndata: {" + fields + "}\n---\n[[gamma]]\n" + strings.Repeat("Paragraph.\n\n", 30)
@@ -196,5 +196,62 @@ func TestTUILinksRefreshInView(t *testing.T) {
 	tuiPress(m, '/')
 	if m.mode != "search" || len(m.trail) != 0 || m.previewHit.ID != "alpha" || m.view != "Focus" {
 		t.Fatal("search did not return to original view")
+	}
+}
+
+func TestTUILinksRefreshScroll(t *testing.T) {
+	for _, view := range []string{"All documents", "Focus"} {
+		for _, deleted := range []string{"gamma", "alpha"} {
+			t.Run(view+"/"+deleted, func(t *testing.T) {
+				m := linkBrowser(t)
+				cmd, err := m.selectView(view)
+				if err != nil {
+					t.Fatal(err)
+				}
+				tuiRun(t, m, cmd)
+				follow := func() {
+					tuiRun(t, m, tuiPress(m, 'l'))
+					tuiPress(m, tea.KeyEnter)
+				}
+
+				follow()
+				m.move(2)
+				tuiPress(m, tea.KeyTab)
+				m.move(1)
+				checkBeta := func() {
+					t.Helper()
+					if m.previewHit.ID != "beta" || !m.dataFocus || m.offset != 2 || m.dataOffset != 1 {
+						t.Fatalf("preview %q, data focus %v, offsets %d/%d", m.previewHit.ID, m.dataFocus, m.offset, m.dataOffset)
+					}
+				}
+				checkBeta()
+				if deleted == "gamma" {
+					follow()
+					tuiPress(m, tea.KeyEsc)
+					checkBeta()
+					follow()
+					m.move(8)
+				}
+				if err := os.Remove(filepath.Join(m.path, deleted+".md")); err != nil {
+					t.Fatal(err)
+				}
+				tuiPollNow(t, m)
+				checkBeta()
+			})
+		}
+	}
+}
+
+func TestTUILinksDuringViewEvaluation(t *testing.T) {
+	m := linkBrowser(t)
+	m.move(1)
+	cmd, err := m.selectView("Focus")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tuiRun(t, m, tuiPress(m, 'l'))
+	tuiRun(t, m, cmd)
+	if m.mode != "links" || m.linkSource != "alpha" || len(m.choices) != 3 {
+		t.Fatalf("expected links for new selection, got %s for %q with %d links", m.mode, m.linkSource, len(m.choices))
 	}
 }
