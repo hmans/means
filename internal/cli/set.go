@@ -28,8 +28,7 @@ enabled embedding failures prevent saving. Use update for body changes.
 Text returns the ID; JSON returns id, hash, frontmatter, body. Errors exit 1.`,
 		Example: `  means set <id> status=done --path ./issues
   means set <id> priority=high tags+=urgent tags-=later --path ./issues
-  means set <id> owner.name=Ada estimate=3 'code="042"' --path ./issues
-  means set <id> due=null --title "Renamed issue" --path ./issues --json`,
+  means set <id> tags=null --title "Renamed issue" --path ./issues --json`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if cmd.Flags().Changed("hash") && hash == "" {

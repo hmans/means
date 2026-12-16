@@ -425,7 +425,8 @@ type ListOptions struct {
 	// View ANDs a MEANS.md view's filter, using SearchOptions.View rules.
 	View string
 	// Sort orders documents using SearchOptions.Sort rules, with ID as the final
-	// tie-breaker. Nil or empty keeps relative filename order.
+	// tie-breaker. Nil or empty uses the view sort
+	// when configured and relative filename order otherwise.
 	Sort []string
 	// Offset skips valid matches before Limit. It must not be negative.
 	Offset int
