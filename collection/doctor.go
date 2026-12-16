@@ -105,7 +105,7 @@ func (c *Collection) Doctor(ctx context.Context) (*DoctorResult, error) {
 			if references != nil {
 				for _, ref := range references(data) {
 					if counts[ref.id] == 0 {
-						add(fmt.Errorf("reference at '/%s' points to missing document %q", pointer(ref.location), ref.id))
+						add(fmt.Errorf("reference at '%s' points to missing document %q", ref.field, ref.id))
 					}
 				}
 			}

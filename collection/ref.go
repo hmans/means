@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 	"golang.org/x/text/message"
 )
 
@@ -16,12 +18,12 @@ const RefKeyword = "x-means-ref"
 
 // reference is one document ID found at a data location marked by RefKeyword.
 type reference struct {
-	location []string
-	id       string
+	field string
+	id    string
 }
 
 type refExt struct {
-	found func(reference)
+	scan *refScan
 }
 
 func (r *refExt) Validate(ctx *jsonschema.ValidatorContext, v any) {
@@ -30,8 +32,8 @@ func (r *refExt) Validate(ctx *jsonschema.ValidatorContext, v any) {
 		ctx.AddError(&invalidRef{})
 		return
 	}
-	if r.found != nil {
-		r.found(reference{location: append([]string(nil), ctx.ValueLocation()...), id: id})
+	if r.scan != nil {
+		r.scan.found = append(r.scan.found, reference{field: "/" + pointer(ctx.ValueLocation()), id: id})
 	}
 }
 
@@ -43,9 +45,8 @@ func (*invalidRef) LocalizedString(*message.Printer) string {
 	return "must be a document ID string"
 }
 
-// refVocabulary registers RefKeyword. found receives each syntactically valid
-// reference during validation; uses records whether any schema enables it.
-func refVocabulary(found func(reference), uses *bool) (*jsonschema.Vocabulary, error) {
+// refVocabulary registers RefKeyword. Only the private scan validator collects links.
+func refVocabulary(scan *refScan, uses *bool) (*jsonschema.Vocabulary, error) {
 	url := "https://github.com/hmans/means/vocab/ref"
 	meta, err := jsonschema.UnmarshalJSON(strings.NewReader(`{"properties":{"` + RefKeyword + `":{"type":"boolean"}}}`))
 	if err != nil {
@@ -62,21 +63,24 @@ func refVocabulary(found func(reference), uses *bool) (*jsonschema.Vocabulary, e
 	return &jsonschema.Vocabulary{
 		URL:    url,
 		Schema: schema,
-		Compile: func(_ *jsonschema.CompilerContext, object map[string]any) (jsonschema.SchemaExt, error) {
+		Compile: func(ctx *jsonschema.CompilerContext, object map[string]any) (jsonschema.SchemaExt, error) {
+			if scan != nil && object["anyOf"] != nil {
+				scan.alternatives = append(scan.alternatives, ctx.Enqueue(nil))
+			}
 			if enabled, _ := object[RefKeyword].(bool); !enabled {
 				return nil, nil
 			}
 			*uses = true
-			return &refExt{found: found}, nil
+			return &refExt{scan: scan}, nil
 		},
 	}, nil
 }
 
 // compileSchema compiles a self-contained schema document with the means
-// vocabulary. found may be nil when references need not be collected.
-func compileSchema(location string, doc any, found func(reference)) (*jsonschema.Schema, bool, error) {
+// vocabulary. scan may be nil when references need not be collected.
+func compileSchema(location string, doc any, scan *refScan) (*jsonschema.Schema, bool, error) {
 	var uses bool
-	vocabulary, err := refVocabulary(found, &uses)
+	vocabulary, err := refVocabulary(scan, &uses)
 	if err != nil {
 		return nil, false, err
 	}
@@ -95,6 +99,34 @@ func compileSchema(location string, doc any, found func(reference)) (*jsonschema
 	return validator, uses, nil
 }
 
+type refScan struct {
+	found        []reference
+	alternatives []*jsonschema.Schema
+}
+
+type refAnyOf struct {
+	scan     *refScan
+	branches []*jsonschema.Schema
+}
+
+// The default anyOf validator can stop at the first match. For reference
+// discovery we need every match, and must discard links from failed branches.
+func (a *refAnyOf) Validate(ctx *jsonschema.ValidatorContext, v any) {
+	matched := false
+	for _, branch := range a.branches {
+		start := len(a.scan.found)
+		if ctx.Validate(branch, v, nil) != nil {
+			a.scan.found = a.scan.found[:start]
+		} else {
+			matched = true
+		}
+	}
+	if !matched {
+		// A surrounding branch must see the failure too.
+		ctx.AddError(&kind.AnyOf{})
+	}
+}
+
 // references returns a function listing the reference values in data, or nil
 // when the loaded schema does not use RefKeyword. The function is not safe for
 // concurrent use.
@@ -106,14 +138,27 @@ func (c *Collection) references() (func(map[string]any) []reference, error) {
 	if err != nil {
 		return nil, err
 	}
-	var found []reference
-	validator, _, err := compileSchema(filepath.Join(c.path, ConfigFilename), doc, func(ref reference) { found = append(found, ref) })
+	var scan refScan
+	validator, _, err := compileSchema(filepath.Join(c.path, ConfigFilename), doc, &scan)
 	if err != nil {
 		return nil, err
 	}
+	// Keep the normal validator and its detailed validation errors unchanged.
+	for _, schema := range scan.alternatives {
+		if len(schema.AnyOf) > 0 {
+			schema.Extensions = append(schema.Extensions, &refAnyOf{scan: &scan, branches: schema.AnyOf})
+			schema.AnyOf = nil
+		}
+	}
 	return func(data map[string]any) []reference {
-		found = nil
+		scan.found = nil
 		_ = validator.Validate(data)
-		return found
+		// A field can be marked by more than one successful branch.
+		seen := make(map[reference]bool)
+		return slices.DeleteFunc(scan.found, func(ref reference) bool {
+			duplicate := seen[ref]
+			seen[ref] = true
+			return duplicate
+		})
 	}, nil
 }
