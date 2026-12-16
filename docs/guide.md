@@ -234,6 +234,16 @@ the referencing document and a JSON Pointer under `data`, such as
 document can leave references to it. Run `doctor` to find them. Means never
 rewrites or deletes references. Other JSON Schema tools ignore the keyword.
 
+With `anyOf`, only matching branches contribute references. If a plain string
+branch and a branch marked with `x-means-ref` both match, the value is a
+reference. Branch order does not matter. With `oneOf`, exactly one branch
+must match for its references to count.
+
+An `if` condition only selects a branch. A marker inside the condition does
+not create a link. Put `x-means-ref` in `then` or `else` to create a link
+when the corresponding branch applies. If several matching branches mark
+the same field, means reports it once.
+
 #### Inspect links before deleting a document
 
 Use `means refs <id>` to see which documents a change might affect. Try this

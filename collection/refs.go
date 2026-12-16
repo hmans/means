@@ -78,13 +78,12 @@ func (c *Collection) Refs(ctx context.Context, id string) (*RefsResult, error) {
 			if doc.ID != id && ref.id != id {
 				continue
 			}
-			field := "/" + pointer(ref.location)
 			if doc.ID == id {
 				title, ok := titles[ref.id]
-				result.Outgoing = append(result.Outgoing, Reference{Field: field, ID: ref.id, Title: title, Unresolved: !ok})
+				result.Outgoing = append(result.Outgoing, Reference{Field: ref.field, ID: ref.id, Title: title, Unresolved: !ok})
 			}
 			if ref.id == id {
-				result.Incoming = append(result.Incoming, Reference{Field: field, ID: doc.ID, Title: titles[doc.ID]})
+				result.Incoming = append(result.Incoming, Reference{Field: ref.field, ID: doc.ID, Title: titles[doc.ID]})
 			}
 		}
 	}
@@ -93,7 +92,6 @@ func (c *Collection) Refs(ctx context.Context, id string) (*RefsResult, error) {
 	return result, nil
 }
 
-// Several schema branches can visit the same field during validation.
 func orderedReferences(refs []Reference) []Reference {
 	slices.SortFunc(refs, func(a, b Reference) int {
 		if a.Field != b.Field {
@@ -101,7 +99,7 @@ func orderedReferences(refs []Reference) []Reference {
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
-	return slices.Compact(refs)
+	return refs
 }
 
 // Compare JSON Pointer segments. Index-shaped keys form a separate group
