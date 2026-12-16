@@ -108,10 +108,12 @@ not a document; it is excluded from document lists and reads.
    list or search (MCP `count: true`). Check both `count` and `diagnostics`.
    For counts by field, use `--group-by status` (MCP `group_by: "data.status"`).
    Each document contributes once, including when the field is an array.
-   Order results with `--sort -priority,@title` (MCP `sort: ["-data.priority","title"]`). CLI sort keys
-   name data fields or @id, @title, @created_at and @updated_at. Schema enum
-   fields sort in declared enum order, so list enums from lowest to highest; list
-   otherwise uses filename order, which is arbitrary with random IDs.
+   Order results with `--sort -priority,@title` or the MCP equivalent
+   `sort: ["-data.priority","title"]`. CLI sort keys name data fields or
+   `@id`, `@title`, `@created_at` and `@updated_at`. Schema enums sort in
+   declaration order, so list values from lowest to highest. Without an
+   explicit sort or view order, `list` uses filename order, which is
+   arbitrary with random IDs.
 2. For a new collection, define its purpose, schema, and workflow. Use
    `means init --path DIR --input FILE` to install a complete `MEANS.md` without
    overwriting an existing one. See `means help init` for other inputs.

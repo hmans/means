@@ -20,10 +20,12 @@ const matchFiltersHelp = `Filters and views
   --where takes an Expr condition over id, title, created_at, updated_at,
   body, data and now(). Guard optional fields with ?? or != nil. Invalid
   expressions, runtime errors and non-boolean results fail the command.
-  View filters follow the same rules. Expr uses int64 for integers and
-  float64 for other numbers. See docs/guide.md for details.`
+  View filters follow the same rules. The TUI disables views with invalid
+  expressions and skips documents with evaluation errors. See Diagnostics
+  in the TUI for details.
+  Expr uses int64 for integers and float64 for other numbers. See docs/guide.md.`
 
-const matchFieldsHelp = `Fields and tables
+const matchFieldsHelp = `Fields and sorting
   --sort, --columns and --group-by take data paths. Dots in owner.name
   select a nested field.
   Use @id, @title, @created_at or @updated_at for document fields.
@@ -31,6 +33,9 @@ const matchFieldsHelp = `Fields and tables
   Separate keys with commas or repeat --sort or --columns.
   --sort overrides the view order. Prefix a sort key with - to descend.
   Schema enums use declaration order. Missing and null values sort last.
+  Mixed types sort as booleans, numbers, strings, arrays, then objects.`
+
+const matchColumnsHelp = `Table columns
   Tables show ID and title by default. With --view, the CLI uses the view's
   columns and prepends ID if absent. --columns replaces the selection,
   including ID. Quote lists with spaces, as in --columns "@title, status".

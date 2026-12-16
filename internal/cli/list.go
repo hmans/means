@@ -20,8 +20,9 @@ Use show <id> to read a result and doctor to check the schema.
 ` + matchFiltersHelp + `
 
 ` + matchFieldsHelp + `
-  Mixed types sort as booleans, numbers, strings, arrays, then objects.
   ID breaks ties.
+
+` + matchColumnsHelp + `
 
 Pages
   Filters and sorting apply before --offset (default 0) and --limit

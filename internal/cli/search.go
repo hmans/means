@@ -32,9 +32,12 @@ Search modes
 ` + matchFiltersHelp + `
 
 ` + matchFieldsHelp + `
-  Semantic tables always include SCORE. --sort replaces the default order
-  after filtering and --min-score. Sort ties keep relevance order in ranked
-  searches. ID breaks ties in other modes.
+  --sort replaces the default order after filtering and --min-score.
+  Sort ties keep relevance order in ranked searches. ID breaks ties in
+  other modes.
+
+` + matchColumnsHelp + `
+  Semantic tables always include SCORE.
 
 Matches
   --limit defaults to 20. Use 0 for all matches. Counts and groups respect
