@@ -49,7 +49,8 @@ have score instead of match; min_score defaults to 0.3 (inclusive, before limit)
 Override min_score from -1 to 1; -1 includes all scores. It requires semantic:true.
 Embedding refresh is CLI-only, via means embed (optionally --force).
 Embeddings use a separate
-.means/embeddings.jsonl cache and lock. No watcher is used. API calls may incur
+.means/embeddings.jsonl cache and lock. Git worktrees also share vectors
+for matching titles, bodies and profiles in the common Git directory. API calls may incur
 charges. Keys and endpoint overrides come from the server process environment.
 User settings come from $XDG_CONFIG_HOME/means/config.yaml (default
 ~/.config/means/config.yaml) and apply to all collections. They are read at startup;

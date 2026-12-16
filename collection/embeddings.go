@@ -56,22 +56,27 @@ type embeddingRecord struct {
 }
 
 type embeddingHeader struct {
-	Version int    `json:"version"`
-	Profile string `json:"profile_sha256"`
-	Hash    string `json:"records_sha256"`
+	Rebuilding bool   `json:"rebuilding,omitempty"`
+	Version    int    `json:"version"`
+	Profile    string `json:"profile_sha256"`
+	Hash       string `json:"records_sha256"`
 }
 
 type embeddingStore struct {
-	progress  func(string)
-	generated int
-	ctx       context.Context
-	cfg       *EmbeddingConfig
-	endpoint  string
-	filename  string
-	profile   string
-	lock      *flock.Flock
-	records   map[string]embeddingRecord
-	dirty     bool
+	shared        string
+	sharedWarning string
+	// A failed forced refresh must resume without importing old shared vectors.
+	rebuilding bool
+	progress   func(string)
+	generated  int
+	ctx        context.Context
+	cfg        *EmbeddingConfig
+	endpoint   string
+	filename   string
+	profile    string
+	lock       *flock.Flock
+	records    map[string]embeddingRecord
+	dirty      bool
 	// foreign marks an intact cache written under another profile. Its vectors
 	// are unusable here, but only Embed may replace them.
 	foreign bool
@@ -152,7 +157,13 @@ func (c *Collection) embeddingStore() (*embeddingStore, error) {
 		Config   *EmbeddingConfig
 		Endpoint string
 	}{1, cfg, endpoint})
-	return &embeddingStore{ctx: operationContext, cfg: cfg, endpoint: endpoint, filename: filepath.Join(cache, "embeddings.jsonl"), profile: contentHash(string(profile)), records: map[string]embeddingRecord{}, progress: c.embeddingProgress}, nil
+	profileHash := contentHash(string(profile))
+	return &embeddingStore{
+		shared: sharedEmbeddingDir(operationContext, c.path, profileHash),
+		ctx:    operationContext, cfg: cfg, endpoint: endpoint,
+		filename: filepath.Join(cache, "embeddings.jsonl"),
+		profile:  profileHash, records: map[string]embeddingRecord{}, progress: c.embeddingProgress,
+	}, nil
 }
 
 func embeddingRegularFile(filename string) error {
@@ -200,6 +211,7 @@ func (s *embeddingStore) load() error {
 		err := d.Decode(&r)
 		if err == io.EOF {
 			s.records = decoded
+			s.rebuilding = h.Rebuilding
 			return nil
 		}
 		if err != nil || validateDocumentID(r.ID) != nil || !validHash.MatchString(r.Hash) || !validVector(r.Vector, s.cfg.Dimensions) {
@@ -247,7 +259,7 @@ func (s *embeddingStore) save() error {
 			return err
 		}
 	}
-	if err := json.NewEncoder(&output).Encode(embeddingHeader{1, s.profile, contentHash(records.String())}); err != nil {
+	if err := json.NewEncoder(&output).Encode(embeddingHeader{Version: 1, Profile: s.profile, Hash: contentHash(records.String()), Rebuilding: s.rebuilding}); err != nil {
 		return err
 	}
 	output.Write(records.Bytes())
@@ -282,7 +294,7 @@ func (s *embeddingStore) upsert(id string, frontmatter map[string]any, body stri
 	}
 	input := embeddingInput(frontmatter, body)
 	hash := contentHash(input)
-	if r, exists := s.records[id]; exists && r.Hash == hash {
+	if s.reuse(id, hash, false) {
 		return nil
 	}
 	s.report("Embedding document %q using %s (%s)", id, s.cfg.Model, s.cfg.Provider)
@@ -291,6 +303,7 @@ func (s *embeddingStore) upsert(id string, frontmatter map[string]any, body stri
 		return err
 	}
 	s.records[id] = embeddingRecord{id, hash, vector}
+	s.share(s.records[id])
 	s.generated++
 	s.dirty = true
 	return nil
@@ -418,7 +431,8 @@ type EmbedOptions struct {
 // generation. Each vector embeds title plus exact body; data is not embedded.
 // The result lists all valid documents with bodies, including reused vectors,
 // and diagnostics for malformed or duplicate files. It does not enforce the
-// current data schema. It writes disposable cache files under .means/.
+// current data schema. It writes disposable cache files under .means/ and shares matching vectors
+// through the common Git directory in supported worktrees.
 func (c *Collection) Embed(ctx context.Context, opts EmbedOptions) (*ListResult, error) {
 	c, err := c.operation(ctx)
 	if err != nil {
@@ -435,6 +449,7 @@ func (c *Collection) Embed(ctx context.Context, opts EmbedOptions) (*ListResult,
 	// Embed is the only operation that replaces another profile's cache.
 	s.foreign = false
 	if opts.Force {
+		s.rebuilding = s.shared != ""
 		s.report("Clearing stored embeddings for forced refresh")
 		s.records = map[string]embeddingRecord{}
 		s.dirty = true
@@ -457,7 +472,7 @@ func (c *Collection) reconcileEmbeddings(s *embeddingStore) (*ListResult, error)
 	var pending []DocumentSummary
 	for _, doc := range result.Documents {
 		seen[doc.ID] = true
-		if record, ok := s.records[doc.ID]; !ok || record.Hash != contentHash(embeddingInput(doc.Frontmatter, *doc.Body)) {
+		if !s.reuse(doc.ID, contentHash(embeddingInput(doc.Frontmatter, *doc.Body)), true) {
 			pending = append(pending, doc)
 		}
 	}
@@ -490,8 +505,15 @@ func (c *Collection) reconcileEmbeddings(s *embeddingStore) (*ListResult, error)
 		if err := s.save(); err != nil {
 			return nil, err
 		}
+		for _, doc := range batch {
+			s.share(s.records[doc.ID])
+		}
 		s.generated += len(batch)
 		s.report("Embedded %d/%d documents", end, len(pending))
+	}
+	if s.rebuilding {
+		s.rebuilding = false
+		s.dirty = true
 	}
 	if err := s.save(); err != nil {
 		return nil, err
@@ -520,8 +542,7 @@ func (c *Collection) searchSemantic(opts SearchOptions) (*SearchResult, error) {
 	result := &SearchResult{Documents: []SearchHit{}, Diagnostics: listed.Diagnostics}
 	var candidates []DocumentSummary
 	for _, doc := range listed.Documents {
-		record, ok := s.records[doc.ID]
-		if !ok || record.Hash != contentHash(embeddingInput(doc.Frontmatter, *doc.Body)) {
+		if !s.reuse(doc.ID, contentHash(embeddingInput(doc.Frontmatter, *doc.Body)), false) {
 			continue
 		}
 		if ok, err := opts.matches(doc.Frontmatter, *doc.Body); err != nil {

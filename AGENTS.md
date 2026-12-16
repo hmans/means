@@ -251,7 +251,7 @@ following its [workflow](issues/MEANS.md).
   in that run; ordinary embed resumes without discarding those batches.
   Embed title plus exact body into one float vector. Store in a separate versioned,
   checksummed .means/embeddings.jsonl, serialized under embeddings.lock. Create/update
-  persist the vector before the document; API/cache failures prevent document writes.
+  persist the vector before the document; API and local cache failures prevent document writes.
   Delete removes its vector before the file, without an API call. These guarantees
   apply when the cache profile matches; mismatched writes skip the cache as above. Failed source
   writes/crashes can leave stale derived data; embed reconciles against visible
@@ -263,12 +263,17 @@ following its [workflow](issues/MEANS.md).
   defaults to 0.3; --min-score / MCP min_score override it from -1 to 1 and require
   semantic search. Apply the threshold before limits/has_more. Semantic text tables
   display scores to three decimals; filtering uses full precision.
-  No chunking, quantization, sharing,
-  or hybrid search yet. Read/list/full-text/literal operations remain offline.
+  Git worktrees share checksummed vectors by profile and input hash in the
+  common Git directory. Embed exports existing matching local vectors.
+  Search and doctor may reuse shared vectors without writing. Delete and
+  pruning affect only the local cache. Forced refresh bypasses shared reuse
+  until complete, including on resume. No automatic shared cache pruning.
+  Shared cache access failures warn once per operation and allow local use.
+  No chunking, quantization, or hybrid search yet. Read/list/full-text/literal operations remain offline.
 - Automatic document repair is deferred.
 - Doctor checks opted-in embedding caches offline without locking or writing.
   Missing/stale document vectors, orphaned vectors, and corrupt/incompatible caches
   are warnings that do not change healthy or the exit code; JSON warnings are
-  separate from document diagnostics. Cache read failures still fail the check.
+  separate from document diagnostics. Local cache read failures still fail the check.
   Schema-invalid data still owns
   its vector when the envelope and ID are valid and unique. Checked counts files.

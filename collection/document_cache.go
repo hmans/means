@@ -122,14 +122,14 @@ func scanCachedDocuments(root *os.Root, filename string) ([]storedDocument, erro
 		return nil, err
 	}
 	output.Write(records.Bytes())
-	if err := replaceDocumentCache(filename, output.Bytes()); err != nil {
+	if err := replaceCacheFile(filename, output.Bytes()); err != nil {
 		return nil, err
 	}
 	return entries, nil
 }
 
-func replaceDocumentCache(filename string, data []byte) error {
-	temp, err := os.CreateTemp(filepath.Dir(filename), ".documents-*.tmp")
+func replaceCacheFile(filename string, data []byte) error {
+	temp, err := os.CreateTemp(filepath.Dir(filename), ".cache-*.tmp")
 	if err != nil {
 		return err
 	}

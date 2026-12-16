@@ -1041,9 +1041,9 @@ means search "why did we choose Go" --semantic --path ./memory --json
 
 To discard existing vectors and regenerate every valid document, including
 unchanged documents, use `means embed --force --path ./memory`. This clears the
-embedding cache under its lock before calling the API and incurs fresh API
+local embedding cache under its lock before calling the API and incurs fresh API
 charges. Markdown files are unchanged. If the run fails, only batches completed
-during that run remain cached. Resume with `means embed` without `--force` to
+during that run remain in the local cache. Resume with `means embed` without `--force` to
 reuse that progress. Refresh and forced rebuilds are CLI-only; MCP does not
 expose an `embed` tool.
 
@@ -1056,14 +1056,14 @@ operations never require API credentials. Bootstrap does not generate vectors;
 run `means embed` explicitly to backfill existing or externally edited documents.
 Each document has one vector for `Title: ` plus its title, two newlines, and its
 exact Markdown body. Application data is excluded; data-only edits reuse the
-vector. A title or body change generates a replacement. Inputs are not chunked
+vector. A title or body change reuses a matching shared vector or generates one. Inputs are not chunked
 or truncated; inputs exceeding the provider's token limit fail. This version
 uses the provider's limit errors rather than a local tokenizer.
 
 When the cache matches the current embedding profile, create and update store
 the vector before writing the document; a cache stored under a different profile
-is left untouched instead, as described under OpenRouter below. API or cache-write
-errors leave the document unchanged. Delete removes the cached vector before
+is left untouched instead, as described under OpenRouter below. API or local cache-write
+errors leave the document unchanged. Delete removes the local vector before
 removing the document, without an API call. Cache and Markdown are separate files,
 not an atomic transaction: a later document-write failure or crash can leave a
 stale or orphan vector. Search skips stale vectors and documents no longer visible;
@@ -1120,16 +1120,50 @@ JSON hits contain the full-precision `score` instead of `match`; semantic result
 have no literal-match excerpt. Use `--with-body --json` for bodies. Existing
 diagnostics behavior applies. Full-text search remains the default.
 
-The cache is `.means/embeddings.jsonl`, separate from `.means/documents.jsonl`.
+The local cache is `.means/embeddings.jsonl`, separate from `.means/documents.jsonl`.
 It contains float vectors, IDs, input hashes, a version/model/dimension/endpoint
 profile, and a record checksum. It is derived local data, excluded by `.means/`
 in `.gitignore`. Atomic file replacements under `.means/embeddings.lock` protect
 concurrent means operations. Lock waits stop after five seconds with a "busy"
 error; semantic search does not take the lock. Missing, corrupt,
 or obsolete cache data regenerates on demand, potentially incurring API charges;
-permission errors and symlinked cache paths fail. Do not delete cache files while
+permission errors and symlinks in the local cache cause failures. Do not delete cache files while
 embedding operations run. There is no SQLite dependency. Quantized vectors,
 frontmatter sharing, chunking, and hybrid ranking are not implemented yet.
+
+#### Sharing embeddings across Git worktrees
+
+Run `means embed` once per collection in the checkout that has your existing
+vectors. This shares current vectors without another document API call.
+Missing or stale inputs can still incur charges. New writes and refreshes
+share generated vectors automatically.
+
+A fresh worktree can immediately use semantic search and `doctor` without
+copying files. Both read only vectors for visible documents with matching
+titles, bodies and embedding profiles. Search still sends the query to the
+provider. Run `means embed` in the new worktree to populate its local cache.
+Two worktrees that request the same new input at the same time may both pay
+for it.
+
+Means uses Git on PATH to locate the common Git directory. If Git cannot
+identify a standard checkout or linked worktree, only the local cache is used.
+Each `means-embeddings-<profile hash>` directory there contains one checksummed
+file per input hash. Collections in the same repository can reuse identical
+inputs. Separate clones do not share files. The cache stays out of commits.
+
+If a shared entry cannot be read or written, Means continues with the local
+cache. Text commands and MCP report the first access failure per operation
+on stderr. CLI JSON mode suppresses progress messages. Doctor includes the
+warning in its report. Search skips documents with no usable vector. Writes
+and refreshes may need to pay for missing vectors. Once access is restored,
+run `means embed` to share current local vectors again.
+
+Deleting a document or pruning a local cache leaves shared versions available
+to other worktrees. A forced refresh ignores shared vectors until it completes,
+including when resumed. It publishes fresh vectors without clearing other
+worktrees' local caches. Old versions accumulate. To reclaim space, remove
+the relevant `means-embeddings-<profile hash>` directory when no worktree is
+using it. Local caches remain usable.
 
 #### Migrating collection embedding settings
 
@@ -1157,14 +1191,14 @@ or testing. `MEANS_EMBEDDING_API_KEY` overrides its credential. Changing the URL
 does not change the provider, model, or credential selection. Missing credentials
 fail; means never falls back to another provider's key. Endpoint overrides and
 credentials are never loaded from collection files. Changing the provider, endpoint, model, or dimensions
-invalidates the local vector profile and causes regeneration on the next refresh.
+invalidates the local vector profile. The next refresh can reuse shared vectors for the new profile.
 
 Only `means embed` (including `--force`) replaces an intact cache stored under a
 different profile. While the profiles differ, create, update, append, and delete
 still write documents but leave the cache file untouched and make no embedding
 request, so a temporary endpoint or model override cannot discard vectors you
 already paid for. Semantic search and doctor treat the stored vectors as unusable
-until the settings match again or `embed` regenerates them. Documents written in
+until the settings match again or `embed` refreshes them. Documents written in
 the meantime have missing or stale vectors, and deleted ones leave orphaned
 vectors, until the next `embed`.
 
