@@ -35,6 +35,8 @@ Offset skips valid matching documents; both values must be zero or greater.
 Filter values can be strings or JSON; quote shell arguments containing JSON.
 --count prints the total after filters and before pagination. Diagnostics go to
 stderr. With --json it returns only count and diagnostics. Zero matches succeed.
+With --count, --columns and --with-body do not affect the output. Both flags
+are still validated, and --with-body requires --json.
 Without --count, --json includes metadata; --with-body adds bodies. Malformed documents and duplicate
 IDs appear in diagnostics regardless of offset or limit.
 Use doctor for schema validation. View a result with show <id>.

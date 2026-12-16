@@ -40,6 +40,8 @@ ranked searches, else ID. Missing/null values sort last. Use priority for
 data.priority and @title for the document title. See list --help.
 --count prints the total after filters and before pagination. Diagnostics go to
 stderr. With --json it returns only count and diagnostics. Zero matches succeed.
+With --count, --columns and --with-body do not affect the output. Both flags
+are still validated, and --with-body requires --json.
 Without --count, --json includes metadata and excerpts; --with-body adds bodies. Inspect diagnostics
 for malformed/duplicate documents; finding no matches still exits successfully.
 Standard JSON returns documents, diagnostics, has_more; hashes are omitted. Invalid arguments
