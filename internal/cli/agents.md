@@ -68,7 +68,7 @@ deleting a document. Deletion does not update other documents.
 
 Optional `app.views` configures named filters, default sort orders and table
 columns for the TUI and list/search `--view`. CLI `--columns` overrides the
-table layout. JSON always includes full metadata. Unknown configuration
+table layout. JSON document results retain full metadata. Unknown configuration
 fields are rejected. Embedding settings and credentials belong in machine-local
 configuration and the environment, never in `MEANS.md`.
 
@@ -108,8 +108,7 @@ not a document; it is excluded from document lists and reads.
    list or search (MCP `count: true`). Check both `count` and `diagnostics`.
    For counts by field, use `--group-by status` (MCP `group_by: "data.status"`).
    Each document contributes once, including when the field is an array.
-   Order results
-   with `--sort -priority,@title` (MCP `sort: ["-data.priority","title"]`). CLI sort keys
+   Order results with `--sort -priority,@title` (MCP `sort: ["-data.priority","title"]`). CLI sort keys
    name data fields or @id, @title, @created_at and @updated_at. Schema enum
    fields sort in declared enum order, so list enums from lowest to highest; list
    otherwise uses filename order, which is arbitrary with random IDs.

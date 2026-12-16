@@ -18,6 +18,22 @@ contains the same guide as text output. `means agents` is a hidden alias for thi
 guide. Both agents routes still accept a command to show its canonical help.
 The hidden `means help humans` alias shows the overview.
 
+## Upgrading from 0.7 to 0.8
+
+Existing documents and `MEANS.md` files need no migration. If you use 0.6
+or earlier, also read the [0.7 upgrade steps](#upgrading-from-06-to-07).
+
+- **Tables.** With `--view`, `list` and `search` now use the view's
+  [columns](#table-columns) and prepend the ID if absent. To keep the old
+  ID and title layout, pass `--columns @id,@title`. Semantic results still
+  include the score. For scripts, use [JSON output](#list-and-search-results).
+- **Sorting.** Numeric values such as `2` and `2.0` now match the same
+  [schema enum](#sorting) entry. This can change the order of results.
+- **Reference checks.** If your schema uses `anyOf`, `oneOf` or `if`, run
+  `means doctor --path DIR` again. The set of [references](#document-references)
+  can change. Mark the relevant `then` or `else` branch to declare a link.
+  A marker in the condition alone does not create one.
+
 ## Upgrading from 0.6 to 0.7
 
 Upgrade all CLI installations, MCP servers and applications that use the Go
@@ -642,14 +658,13 @@ means search schema --path ./issues --columns @title --columns status,@updated_a
 ```
 
 Use `@id`, `@title`, `@created_at` and `@updated_at` for document fields.
-Bare names select data fields. As with `--sort`, dots in `--columns owner.name`
-select a nested value. A configured view column `data.owner.name` still selects
-the literal key `owner.name` directly under `data`, as in the TUI.
+Bare names select data fields. See [field names across interfaces](#field-names-across-interfaces)
+for nested fields and view columns.
 
 Missing and null values appear as `—`. Arrays and objects use compact JSON.
 Semantic searches keep the score after a leading ID or before the first column.
-Column selection affects only text tables. CLI JSON and MCP results retain
-the full metadata.
+Column selection affects only text tables. CLI JSON and MCP document results
+retain the full metadata.
 
 ## Finding and updating documents
 
@@ -660,6 +675,20 @@ means search --path ./memory --filter 'tags=["decision"]' --json
 means show <id> --path ./memory --json
 means show <id> --path ./memory
 ```
+
+### List and search results
+
+Choose the result you need. CLI JSON and MCP structured results use the same
+fields. Check `diagnostics` in every mode for files excluded from the results.
+
+| Result | CLI with `--json` | MCP option | Response fields |
+| --- | --- | --- | --- |
+| [Documents](#document-output) | Default | Default | `documents`, `diagnostics`, `has_more` |
+| [Total](#counting-matches) | `--count` | `"count": true` | `count`, `diagnostics` |
+| [Total and groups](#grouping-matches) | `--group-by status` | `"group_by": "data.status"` | `count`, `groups`, `diagnostics` |
+
+Only document results have pages. Counts and groups cover all matches, even
+when you pass `--limit` or use `--offset` with `list`.
 
 ### Counting matches
 
@@ -720,7 +749,7 @@ frontmatter path such as `data.status` or `title`.
 
 ### Document output
 
-Without `--json`, `list` and `search` show [tables](#table-columns) followed
+By default, `list` and `search` show [tables](#table-columns) followed
 by diagnostics and limit notices. Tables wrap to the terminal width (80 columns
 when piped). Piped output and `NO_COLOR` disable terminal styling. Use `--json`
 for complete metadata and search excerpts.
@@ -737,11 +766,12 @@ compatibility command keeps its exact-source default and existing JSON behavior.
 Neither command enforces the current application data
 schema, so documents remain readable after schema changes.
 
-`list --json` returns `documents`, `diagnostics`, and `has_more`, like search.
+In document mode, `list --json` and `search --json` return `documents`,
+`diagnostics` and `has_more`.
 Documents contain IDs and frontmatter; bodies require `--with-body`, and hashes
-are omitted. Its default limit is 20 valid documents. `--offset N` skips N valid
-matching documents before the limit (default 0); `--limit 0` returns all remaining
-matches. Both values must be zero or greater. For example,
+are omitted. The default limit is 20 valid documents. On `list`, `--offset N`
+skips N valid matches before the limit. The default offset is 0. Use
+`--limit 0` to return all remaining matches. Both values must be zero or greater. For example,
 `means list --offset 20 --limit 20 --json` returns the second page of 20 documents.
 `has_more` indicates valid matches after the returned page. An offset at or past
 the end returns an empty documents array with `has_more: false`.
@@ -767,9 +797,9 @@ Use `search "deployment timeout" --literal` for the original case-insensitive
 substring search. Literal searches and searches with no query default to filename order.
 Repeated `--filter KEY=VALUE` flags combine with AND and apply before the result
 limit. JSON numbers retain their precision, objects match recursively, and arrays
-must match in full. Search JSON returns `documents`, `diagnostics`, and `has_more`.
-Each document has `id` and `frontmatter`; text matches also have a `match` object
-with `field` (`title` or `body`) and `excerpt`. Data-only results omit `match`.
+must match in full.
+In JSON document results, each hit has `id` and `frontmatter`. Text matches
+also have a `match` object with `field` (`title` or `body`) and `excerpt`. Data-only results omit `match`.
 Bodies require `--with-body`, and hashes are omitted. The default limit is 20;
 0 returns all matches, and negative limits fail. No matches returns an empty
 `documents` array. Search exits 0 even with diagnostics; invalid arguments or
@@ -853,21 +883,30 @@ Expressions cannot run commands or write documents. Datetime flags remain
 supported; `date()` comparisons in `--where` cover the same cases but parse more
 formats and fail on invalid values instead of skipping them.
 
+### Field names across interfaces
+
+Use the same field names for CLI `--sort`, [`--columns`](#table-columns) and
+[`--group-by`](#grouping-matches). A bare name selects application data.
+A leading `@` selects a document field and is reserved in these flags.
+Use frontmatter paths for view `sort`, MCP `sort` and `group_by`, and Go
+`Sort` and `GroupBy`.
+
+| Field | CLI | Frontmatter path | View `columns` |
+| --- | --- | --- | --- |
+| Document ID or title | `@id`, `@title` | `id`, `title` | `id`, `title` |
+| Document timestamps | `@created_at`, `@updated_at` | `created_at`, `updated_at` | `created_at`, `updated_at` |
+| Application field | `status` | `data.status` | `data.status` |
+| Application field named title | `title` | `data.title` | `data.title` |
+| Nested field | `owner.name` | `data.owner.name` | Direct keys only |
+
+A view column named `data.owner.name` reads the literal key `owner.name`
+under `data`. Use `--columns owner.name` to show the nested value instead.
+Exact and datetime filters also treat dots literally.
+
 ### Sorting
 
-On the CLI, `--sort` takes data keys like `--filter`. Use `@` for document
-fields. Data keys starting with `@` cannot be used with `--sort`.
-Views and MCP sort arrays use frontmatter paths, as in Expr.
-
-| Field | CLI `--sort` | View or MCP `sort` |
-| --- | --- | --- |
-| Document ID or title | `@id`, `@title` | `id`, `title` |
-| Document timestamps | `@created_at`, `@updated_at` | `created_at`, `updated_at` |
-| Application fields | `status`, `updated_at` | `data.status`, `data.updated_at` |
-| Nested field | `owner.name` | `data.owner.name` |
-
-Sort keys use dots for nested fields, as in `set`. Exact and datetime filters
-treat dots literally. Document timestamps sort by instant. Prefix a key with
+Use the [field names for your interface](#field-names-across-interfaces).
+Document timestamps sort by instant. Prefix a key with
 `-` to sort descending. Later keys break ties. Separate CLI keys with commas
 or repeat the flag.
 
