@@ -158,7 +158,7 @@ func NewWithEmbeddingProgress(path, version string, progress func(string)) (*mcp
 		},
 		{
 			name:        "info",
-			description: "Return current collection identity, schema, path, views (MEANS.md app.views titles, filters, default sort keys, and TUI columns, usable as list/search view), exact MEANS.md body as instructions, whole-file hash, and tool usage guidance as usage. Call before creating documents or replacing the workflow with instructions_set.",
+			description: "Return current collection identity, schema, path, views (MEANS.md app.views titles, filters, default sort keys, and table columns, usable as list/search view), exact MEANS.md body as instructions, whole-file hash, and tool usage guidance as usage. Call before creating documents or replacing the workflow with instructions_set.",
 			schema:      `{"type":"object","additionalProperties":false}`,
 			readOnly:    true,
 			run: func(ctx context.Context, c *collection.Collection, args map[string]any) (any, error) {

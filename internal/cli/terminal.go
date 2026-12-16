@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -48,6 +49,20 @@ func terminalCell(text string) string {
 	}, ansi.Strip(text))), " ")
 }
 
+func valueJSON(value any) string {
+	data, _ := json.Marshal(value) // Collection data is already JSON-compatible.
+	return string(data)
+}
+
+// Ordinary strings read as labels. Retain JSON notation for empty strings,
+// significant whitespace, and strings that could be mistaken for typed values.
+func valueLabel(value any) string {
+	if text, ok := value.(string); ok && text != "" && terminalCell(text) == text && !json.Valid([]byte(text)) {
+		return text
+	}
+	return valueJSON(value)
+}
+
 func documentTable(w io.Writer, rows [][]string, diagnostics []collection.Diagnostic, more bool, noun string, headers ...string) string {
 	if len(headers) == 0 {
 		headers = []string{"ID", "TITLE"}
@@ -56,17 +71,21 @@ func documentTable(w io.Writer, rows [][]string, diagnostics []collection.Diagno
 	if len(rows) == 0 {
 		out.WriteString("No " + noun + ".\n")
 	} else {
+		idColumn := slices.Index(headers, "ID")
 		idWidth := 2
-		for _, row := range rows {
-			idWidth = max(idWidth, ansi.StringWidth(row[0]))
+		if idColumn >= 0 {
+			for _, row := range rows {
+				idWidth = max(idWidth, ansi.StringWidth(row[idColumn]))
+			}
 		}
-		idWidth = min(idWidth, max(2, terminalWidth(w)/3))
-		t := table.New().Headers(headers...).Rows(rows...).Width(terminalWidth(w)).
+		width := terminalWidth(w)
+		idWidth = min(idWidth, max(2, width/3))
+		t := table.New().Headers(headers...).Rows(rows...).Width(width).
 			Border(lipgloss.RoundedBorder()).BorderColumn(false).
 			BorderStyle(lipgloss.NewStyle().Foreground(lipgloss.Color("240"))).
 			StyleFunc(func(row, col int) lipgloss.Style {
 				style := lipgloss.NewStyle().Padding(0, 1)
-				if col == 0 {
+				if col == idColumn {
 					style = style.Width(idWidth + 2)
 				}
 				if headers[col] == "SCORE" {
@@ -75,12 +94,19 @@ func documentTable(w io.Writer, rows [][]string, diagnostics []collection.Diagno
 				if row == table.HeaderRow {
 					return style.Bold(true).Foreground(lipgloss.Color("99"))
 				}
-				if col == 0 {
+				if col == idColumn {
 					return style.Foreground(lipgloss.Color("37"))
 				}
 				return style
 			})
-		out.WriteString(t.String() + "\n")
+		rendered := t.String()
+		// Lip Gloss can fit the cells exactly but clip the two side borders.
+		// Reserve their width only when the top right corner was lost.
+		top, _, _ := strings.Cut(rendered, "\n")
+		if width > 2 && !strings.Contains(top, lipgloss.RoundedBorder().TopRight) {
+			rendered = t.Width(width - 2).String()
+		}
+		out.WriteString(rendered + "\n")
 	}
 	if len(diagnostics) > 0 {
 		out.WriteString("\n" + lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("203")).Render("Diagnostics") + "\n")

@@ -84,7 +84,7 @@ following its [workflow](issues/MEANS.md).
 - Use Cobra for the CLI. Every command inherits `--path` (defaulting to the
   current working directory) and `--json`. Use the shared output helpers for
   responses; write errors to stderr and successful results to stdout.
-  List/search text output uses Charm Lip Gloss ID/title tables, with diagnostics
+  List/search text output uses Charm Lip Gloss tables (ID/title by default), with diagnostics
   below. Show renders title/ID and the Markdown body with Glamour; show --json
   equals read --json. Read text preserves exact source. Disable terminal styling
   for pipes and NO_COLOR; keep JSON and MCP responses independent of rendering.
@@ -126,7 +126,9 @@ following its [workflow](issues/MEANS.md).
   Compile errors, runtime errors, and non-boolean results fail the operation.
   List/search also accept a view title (CLI --view, MCP view): exact app.views lookup,
   unknown titles fail listing available views. Its filter ANDs like where with the
-  same strict errors (the TUI instead skips and reports). Columns stay TUI-only.
+  same strict errors (the TUI instead skips and reports). CLI text tables use
+  view columns (direct data keys) unless --columns overrides them with bare data
+  paths (dots nest) or @ document fields. JSON and MCP retain all metadata.
   A view sort array sets the default order in CLI, MCP and TUI. Explicit
   nonempty sort keys override the view order.
   CLI info --json and MCP info expose views for discovery.

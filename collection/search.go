@@ -44,7 +44,7 @@ type SearchOptions struct {
 	where *Expression
 	// View names a MEANS.md app.views entry by exact title and ANDs its filter,
 	// following Where rules. Unknown titles fail and list the configured views.
-	// Blank means no view. A nonempty Sort overrides the view sort; columns are TUI-only.
+	// Blank means no view. A nonempty Sort overrides the view sort; columns affect presentation only.
 	View string
 	view *Expression
 	now  time.Time

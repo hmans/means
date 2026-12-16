@@ -27,7 +27,7 @@ type AppView struct {
 	// Sort supplies default list and search keys in priority order.
 	Sort []string `json:"sort,omitempty"`
 	// Columns selects id, title, created_at, updated_at, or data.FIELD columns. An empty list lets the
-	// TUI select its default columns.
+	// CLI and TUI select their own defaults.
 	Columns []string `json:"columns,omitempty"`
 }
 

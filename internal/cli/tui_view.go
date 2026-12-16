@@ -484,7 +484,7 @@ func (m *tuiModel) View() tea.View {
 			filters = append(filters,
 				chip.Foreground(lipgloss.Color("37")).Render(" "+terminalCell(key))+
 					chip.Foreground(lipgloss.Color("245")).Render(" "+m.filterOperator(key)+" ")+
-					chip.Foreground(lipgloss.Color("99")).Bold(true).Render(terminalCell(tuiValueLabel(m.filters[key]))+" "))
+					chip.Foreground(lipgloss.Color("99")).Bold(true).Render(terminalCell(valueLabel(m.filters[key]))+" "))
 		}
 		status := ""
 		if len(filters) > 0 {
