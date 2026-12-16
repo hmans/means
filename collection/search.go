@@ -62,7 +62,7 @@ type SearchOptions struct {
 	// declares an enum (reached through properties and local $ref) orders
 	// enum values by position, before other values. Remaining ties keep
 	// relevance order for ranked searches and use ID otherwise. Nil or empty
-	// keeps the mode's default order.
+	// uses the view sort when configured and the mode's default order otherwise.
 	Sort     []string
 	sortKeys []sortKey
 	// Semantic ranks cached document vectors by cosine similarity. It requires

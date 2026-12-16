@@ -18,6 +18,31 @@ contains the same guide as text output. `means agents` is a hidden alias for thi
 guide. Both agents routes still accept a command to show its canonical help.
 The hidden `means help humans` alias shows the overview.
 
+## Upgrading from 0.6 to 0.7
+
+Upgrade all CLI installations, MCP servers and applications that use the Go
+package before anyone writes to a shared collection with 0.7. Existing documents
+need no bulk migration.
+
+1. **Move settings out of `.env`.** Means no longer loads these files. Set
+   credentials, endpoint overrides and editor variables in the
+   [process environment](#environment-files). Restart MCP servers with the new
+   binary and environment.
+2. **Check datetime filters.** A leading `@` now selects a document timestamp.
+   Use `--after @updated_at=2026-12-01T00:00:00Z` for the document and
+   `--after updated_at=2026-12-01T00:00:00Z` for `data.updated_at`. The same
+   rule applies to MCP `datetime` and Go `DateTimeFilter.Field`. For an
+   application key such as `@due`, use an [expression](#expression-filters)
+   such as `--where 'data["@due"] != nil and date(data["@due"]) > now()'`.
+3. **Check the collection with `means doctor --path DIR`.** When you start
+   editing, keep in mind that even a body-only change rewrites YAML frontmatter.
+   Save any YAML comments you need to keep before editing.
+
+Version 0.6 rejects documents with the new [timestamps](#timestamps) and
+collections that use [view sorting](#experimental-collection-views). New
+documents get both timestamps. Means adds `updated_at` to older documents on
+their next change and leaves `created_at` unset.
+
 ## Collections
 
 A collection is one directory with a `MEANS.md` configuration file:
@@ -45,8 +70,8 @@ The schema validates only document `frontmatter.data`; means owns each document'
 default. Internal references work; external files and remote schemas do not.
 
 The required `schema` field accepts an object or boolean. Optional `title` and
-`description` must be strings. Optional `app.views` defines experimental TUI views
-(see below). Embedding settings belong in the machine-local
+`description` must be strings. Optional `app.views` defines [views](#experimental-collection-views)
+for the TUI, CLI and MCP. Embedding settings belong in the machine-local
 user config, described below; unknown collection configuration fields are rejected.
 Missing or blank title falls back to the directory name; description defaults to
 empty. Schema annotations do not define collection identity. The Markdown body
@@ -57,14 +82,15 @@ exactly as given or fail: numbers outside the float64 range, such as `1e400`,
 are rejected because YAML reads them back as strings. Digits within that range
 keep their full precision.
 
-Initialize with a starter, complete configuration, or JSON Schema:
+Choose one initialization command. You can start with the example configuration,
+supply a complete file or provide a JSON Schema.
 
 ```sh
-mise means init --path ./memory
-mise means init --path ./memory --input ./template/MEANS.md --json
-mise means init --path ./memory --input - --json < ./template/MEANS.md
-mise means init --path ./memory --schema ./memory.schema.json --json
-mise means init --path ./memory --schema - --json < ./memory.schema.json
+means init --path ./memory
+means init --path ./memory --input ./template/MEANS.md --json
+means init --path ./memory --input - --json < ./template/MEANS.md
+means init --path ./memory --schema ./memory.schema.json --json
+means init --path ./memory --schema - --json < ./memory.schema.json
 ```
 
 The starter includes a directory-derived title, editable guidance, and a schema
@@ -85,7 +111,7 @@ not a document, and is excluded from lists and reads. The server does not load `
 
 Run `means info --path ./memory` to inspect collection identity, schema, and
 workflow. `info --json` returns `path`, `title`, `description`, `schema`,
-`instructions`, and `hash`. Instructions contain the exact Markdown body of `MEANS.md`.
+`views`, `instructions`, and `hash`. Instructions contain the exact Markdown body of `MEANS.md`.
 The hash is SHA-256 of the complete file, including frontmatter.
 Info requires a valid collection configuration and schema.
 
@@ -100,8 +126,8 @@ Verify the intended collection with `info` and check representative data with `d
 Read `info --json`, edit its `instructions` value, then use `instructions set`:
 
 ```sh
-mise means info --path ./memory --json
-mise means instructions set --path ./memory --input instructions.json --json
+means info --path ./memory --json
+means instructions set --path ./memory --input instructions.json --json
 ```
 
 The input file contains the hash from `info` and the complete replacement body:
@@ -132,9 +158,9 @@ Use `schema set` to check a proposed schema against existing documents before
 installing it:
 
 ```sh
-mise means schema set --path ./memory --input new-schema.json --json
-mise means schema set --path ./memory --input - --force --json < new-schema.json
-mise means doctor --path ./memory --json
+means schema set --path ./memory --input new-schema.json --json
+means schema set --path ./memory --input - --force --json < new-schema.json
+means doctor --path ./memory --json
 ```
 
 Input is the JSON Schema itself. Means parses and compiles it with the same
@@ -246,7 +272,7 @@ To supply application fields, pass a JSON envelope from a file or stdin instead;
 `--input` cannot be combined with `--title` or `--body-file`:
 
 ```sh
-mise means create --path ./memory --input - --json <<'JSON'
+means create --path ./memory --input - --json <<'JSON'
 {
   "frontmatter": {
     "title": "Use Go for means",
@@ -549,11 +575,11 @@ are unchanged. **All documents** is not a configured view; omit `--view` instead
 ## Finding and updating documents
 
 ```sh
-mise means list --path ./memory --limit 0 --json
-mise means search decision --path ./memory --json
-mise means search --path ./memory --filter 'tags=["decision"]' --json
-mise means show <id> --path ./memory --json
-mise means show <id> --path ./memory
+means list --path ./memory --limit 0 --json
+means search decision --path ./memory --json
+means search --path ./memory --filter 'tags=["decision"]' --json
+means show <id> --path ./memory --json
+means show <id> --path ./memory
 ```
 
 Without `--json`, `list` and `search` show colored tables of ID and title, followed
@@ -587,18 +613,20 @@ List uses filename order unless the view or `--sort` specifies an order (see [So
 performs no text indexing or embedding API calls.
 Malformed documents and every duplicate occurrence are excluded from documents
 and reported in diagnostics with ID, path, and error, regardless of offset or limit.
-MCP `list` accepts the same `offset` and `limit` values, plus `where` and `sort`. Each call scans the current
-files; changes between calls can shift documents between pages.
-`search` uses full-text ranking by default: all
+MCP `list` accepts the same `offset` and `limit` values, plus `datetime`, `where`,
+`view` and `sort`. Each call scans the current files. Changes between calls can shift
+documents between pages.
+
+`search` uses full-text ranking by default. All
 query terms must occur, in any order, across the title and body. Title matches
-receive a boost; equal scores sort by stored ID. Queries use lowercase Unicode
+receive a boost. Equal scores sort by stored ID. Queries use lowercase Unicode
 tokens with no stemming, stop-word removal, or query-language operators.
 For example, `search "deployment timeout"` finds "timeout during deployment".
 A nonempty query with no tokens matches nothing. An omitted query or empty string
 uses data-only search; without filters, all valid documents are eligible.
 
 Use `search "deployment timeout" --literal` for the original case-insensitive
-substring search. Literal searches and searches with no query use filename order.
+substring search. Literal searches and searches with no query default to filename order.
 Repeated `--filter KEY=VALUE` flags combine with AND and apply before the result
 limit. JSON numbers retain their precision, objects match recursively, and arrays
 must match in full. Search JSON returns `documents`, `diagnostics`, and `has_more`.
@@ -992,7 +1020,7 @@ body, and a SHA-256 hash of the exact stored file bytes. Supply that hash with
 only the fields to change:
 
 ```sh
-mise means update <id> --path ./memory --input - --json <<'JSON'
+means update <id> --path ./memory --input - --json <<'JSON'
 {
   "hash": "<hash from show --json>",
   "frontmatter": {"title": "Corrected title", "data": {"tags": ["decision"]}}
@@ -1014,11 +1042,12 @@ To change data fields or the title without reading a hash first, use `set`:
 ```sh
 means set <id> status=done --path ./issues
 means set <id> priority=high tags+=urgent tags-=later --path ./issues
-means set <id> owner.name=Ada due=null --title "Renamed" --path ./issues
+means set <id> tags=null --title "Renamed issue" --path ./issues --json
 ```
 
-`KEY` names a field under `data`; dots address nested objects, and missing
-parent objects are created. `VALUE` is parsed as JSON when possible and is
+`KEY` names a field under `data`. Dots address nested objects. For example,
+`owner.name=Ada` creates the `owner` object if it is missing, provided the
+schema allows it. `VALUE` is parsed as JSON when possible and is
 otherwise a string, so quote JSON strings that look like numbers or booleans
 (`'code="042"'`). `KEY=null` deletes the field. `KEY+=VALUE` appends to an array
 unless an equal element exists, creating the array if the field is missing;
@@ -1051,7 +1080,7 @@ No prior read is required. To require a specific version, use `--hash HASH` from
 and match. Repeating a hashless append adds the text again. JSON returns the
 updated document and its new hash. See `means help append` for examples.
 
-`mise means doctor --path ./memory --json` checks every visible document against
+`means doctor --path ./memory --json` checks every visible document against
 the current schema without changing files. It reports malformed frontmatter,
 invalid means fields, duplicate IDs, and application schema violations. It takes
 no positional arguments or structured input and has no result limit. JSON reports
@@ -1093,8 +1122,8 @@ relative to the selected collection.
 Read the document, review it, then supply its ID and current hash:
 
 ```sh
-mise means show <id> --path ./memory --json
-mise means delete <id> --path ./memory --input - --json <<'JSON'
+means show <id> --path ./memory --json
+means delete <id> --path ./memory --input - --json <<'JSON'
 {"hash":"<hash from show --json>"}
 JSON
 ```
@@ -1141,7 +1170,7 @@ must consume structured results. Tool errors still contain explanatory text.
 `--json` only formats CLI help and startup errors; it does not change MCP results.
 This repository's
 [MCP registration](../.codex/config.toml) serves its
-[issues collection](../issues/) by running `mise run --raw means -- mcp --path ./issues`
+[issues collection](../issues/) by running `mise --quiet run --raw means -- mcp --path ./issues`
 from the repository root. The MCP registration sets the working directory and
 arguments directly; no collection-specific mise task is needed. Raw mode keeps
 stdio connected to the MCP client. Each server startup runs the current source;

@@ -115,13 +115,46 @@ Deletion permanently removes the document file.
 
 ## List, search, and validate
 
-Use `List(ctx, ListOptions{...})` for filename-ordered documents and
-`Search(ctx, SearchOptions{...})` for full-text, literal, semantic, or data-only
-search. A zero limit returns all matches. Filters apply before the limit;
-`ListOptions.Offset` skips valid matching documents. Set `WithBody` to include
-bodies; list/search results omit content hashes, so read before changing a file.
+`List` returns documents in filename order by default. `Search` supports full-text,
+literal, semantic and data-only queries. Both accept the same metadata filters
+and sort keys. This example lists up to ten open bugs updated on or after
+December 1, 2026 (UTC), most recently updated first. It uses this repository's
+issues collection.
 
-Both return per-document `Diagnostics` separately from fatal errors and report
+```go
+func openBugs(ctx context.Context) (*collection.ListResult, error) {
+    issues, err := collection.Load("./issues")
+    if err != nil {
+        return nil, err
+    }
+    return issues.List(ctx, collection.ListOptions{
+        View:  "Open work",
+        Where: `data.type == "bug"`,
+        DateTime: []collection.DateTimeFilter{
+            {Field: "@updated_at", Op: "on_or_after", Value: "2026-12-01T00:00:00Z"},
+        },
+        Sort:  []string{"-updated_at", "title"},
+        Limit: 10,
+    })
+}
+```
+
+- Find view titles in `issues.App().Views`. `View` matches the exact title.
+  Its filter, the [Expr condition](guide.md#expression-filters) in `Where`,
+  the partial data match in `Filter` and all `DateTime` comparisons must match.
+- Use `@created_at` or `@updated_at` in `DateTimeFilter.Field` for document
+  timestamps. A plain key such as `updated_at` selects `data.updated_at`.
+  Documents without a valid timestamp do not match that comparison.
+- Use [frontmatter paths](guide.md#sorting) in `Sort`, such as `-data.priority`
+  or `created_at`. A nonempty slice replaces the view order. Without either
+  sort, the operation keeps its default order. Ranked searches use relevance
+  to break ties.
+
+Filters and sorting apply before `ListOptions.Offset` and `Limit`. A zero limit
+returns all remaining matches. Use `WithBody` to include bodies. Results omit
+content hashes, so read a document before changing it.
+
+Both methods return per-document `Diagnostics` separately from fatal errors and report
 `HasMore` after filtering and limits. Malformed files and duplicate IDs are
 diagnosed even outside a requested list page. Full-text search updates disposable
 caches under `.means/`; it needs write access there.

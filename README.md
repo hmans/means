@@ -74,7 +74,8 @@ Use `means edit <id> --path ./notes` to open a note in your editor.
 
 Learn more:
 
-- [Usage guide](docs/guide.md): collection design, search, and MCP setup.
+- [Upgrade from 0.6 to 0.7](docs/guide.md#upgrading-from-06-to-07) before writing to a shared collection.
+- [Usage guide](docs/guide.md) for collection design, search, and MCP setup.
 - [Go integration guide](docs/go.md): use means from Go applications.
 - `means help <command>`: command details and examples.
 - `means help agents`: guidance for agents working with collections.
