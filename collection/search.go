@@ -7,7 +7,6 @@ import (
 	"math"
 	"math/big"
 	"os"
-	"path"
 	"reflect"
 	"regexp"
 	"strings"
@@ -249,45 +248,28 @@ func (c *Collection) searchScan(opts SearchOptions, offset int) (*SearchResult, 
 	if err != nil {
 		return nil, err
 	}
-	counts := map[string]int{}
-	for _, entry := range entries {
-		if entry.doc != nil && entry.doc.ID != "" {
-			counts[entry.doc.ID]++
-		}
-	}
-	result := &SearchResult{Documents: []SearchHit{}, Diagnostics: []Diagnostic{}}
-	for _, entry := range entries {
-		id := ""
-		if entry.doc != nil {
-			id = entry.doc.ID
-		}
-		if id != "" && counts[id] > 1 {
-			result.Diagnostics = append(result.Diagnostics, Diagnostic{ID: id, Path: path.Clean(entry.filename), Error: fmt.Sprintf("%s %q; resolve the duplicate files", ErrDuplicateID, id)})
-			continue
-		}
-		if entry.err != nil {
-			result.Diagnostics = append(result.Diagnostics, Diagnostic{ID: id, Path: path.Clean(entry.filename), Error: entry.err.Error()})
-			continue
-		}
-		if ok, err := opts.matches(entry.doc.Frontmatter, entry.doc.Body); err != nil {
+	docs, diagnostics := validDocuments(entries)
+	result := &SearchResult{Documents: []SearchHit{}, Diagnostics: diagnostics}
+	for _, doc := range docs {
+		if ok, err := opts.matches(doc.Frontmatter, doc.Body); err != nil {
 			return nil, err
 		} else if !ok {
 			continue
 		}
 		var match *SearchMatch
 		if pattern != nil {
-			title := entry.doc.Frontmatter["title"].(string)
+			title := doc.Frontmatter["title"].(string)
 			if indices := pattern.FindStringIndex(title); indices != nil {
 				match = &SearchMatch{Field: "title", Excerpt: excerpt(title, indices)}
-			} else if indices := pattern.FindStringIndex(entry.doc.Body); indices != nil {
-				match = &SearchMatch{Field: "body", Excerpt: excerpt(entry.doc.Body, indices)}
+			} else if indices := pattern.FindStringIndex(doc.Body); indices != nil {
+				match = &SearchMatch{Field: "body", Excerpt: excerpt(doc.Body, indices)}
 			} else {
 				continue
 			}
 		}
-		hit := SearchHit{ID: id, Frontmatter: entry.doc.Frontmatter, Match: match}
+		hit := SearchHit{ID: doc.ID, Frontmatter: doc.Frontmatter, Match: match}
 		if opts.WithBody {
-			hit.Body = &entry.doc.Body
+			hit.Body = &doc.Body
 		}
 		result.Documents = append(result.Documents, hit)
 	}

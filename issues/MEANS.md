@@ -4,7 +4,20 @@ description: "The means project backlog: bugs, features, design decisions, and p
 schema:
   $schema: https://json-schema.org/draft/2020-12/schema
   type: object
+  $defs:
+    docId:
+      type: string
+      x-means-ref: true
   properties:
+    parent: { $ref: "#/$defs/docId" }
+    blocked_by:
+      type: array
+      items: { $ref: "#/$defs/docId" }
+      uniqueItems: true
+    related:
+      type: array
+      items: { $ref: "#/$defs/docId" }
+      uniqueItems: true
     type:
       type: string
       enum: [task, bug, feature]
@@ -59,6 +72,7 @@ mise means list --path ./issues --limit 0 --json
 mise means search --path ./issues --filter status=todo --filter priority=normal --json
 mise means list --path ./issues --view "Open work" --limit 0 --json
 mise means list --path ./issues --where 'data.priority in ["high", "urgent"]' --limit 0 --json
+mise means refs <id> --path ./issues --json
 mise means read <id> --path ./issues --json
 mise means create --path ./issues --input - --json
 mise means update <id> --path ./issues --input - --json
@@ -66,7 +80,7 @@ mise means update <id> --path ./issues --input - --json
 
 Read the schema in this file's frontmatter before creating issues. When accessed through MCP, use `info`
 for the current schema and these instructions; the tools are `list`, `search`,
-`read`, `create`, `update`, `delete`, `schema_set`, and `instructions_set`.
+`read`, `refs`, `create`, `update`, `delete`, `schema_set`, and `instructions_set`.
 To change this workflow, read `info` and use `instructions_set` with its whole-file
 hash and the complete replacement instructions. CLI users can use `instructions set`.
 
@@ -85,6 +99,10 @@ The collection schema validates only `frontmatter.data`: required fields are
 `type` (`task`, `bug`, or `feature`), `status` (`todo`, `in_progress`, `done`, or
 `canceled`), and `priority` (`low`, `normal`, `high`, or `urgent`). Optional `tags`
 are unique, nonempty strings. Supply required data fields explicitly.
+
+Use `parent` for the containing issue, `blocked_by` for prerequisite IDs and
+`related` for other related IDs. Run `means refs <id> --path ./issues` to see
+both directions. Store each link once.
 
 For creation, use:
 

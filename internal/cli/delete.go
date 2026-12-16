@@ -17,6 +17,7 @@ func newDeleteCommand(opts *options) *cobra.Command {
 		Use:   "delete <id>",
 		Short: "Permanently delete a document if its content hash still matches",
 		Long: `Permanently delete a document using its ID and current hash from show --json.
+Use means refs <id> first to check for incoming links. Delete leaves them in place.
 Pass --hash HASH or --input FILE|- containing {"hash":"<current hash>"}.
 These options are exclusive. Stale hashes fail. There is no undo, force, or
 confirmation prompt. Directories and collection configuration are kept.

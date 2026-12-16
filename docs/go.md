@@ -111,7 +111,11 @@ existing literal nulls survive. An empty hash edits the latest version.
 Updates and deletion reject observed content changes with `ErrConflict`.
 Read again and reconcile the change before retrying. These checks do not lock
 external editors out: a write can still race the final replacement or deletion.
-Deletion permanently removes the document file.
+Deletion permanently removes the document file. Check `c.Refs(ctx, id)` before
+deleting if other documents might refer to it. Each entry in `Incoming` names
+a source document and each entry in `Outgoing` names a target. `Field` is a
+JSON Pointer under the source's `data`. Check `Unresolved` for unavailable
+targets and `Diagnostics` for excluded files. See [document references](guide.md#document-references).
 
 ## List, search, and validate
 

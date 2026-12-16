@@ -15,7 +15,7 @@ means is in early development. It includes:
 - Document creation, editing, and deletion with stable IDs and stale-write checks.
 - Full-text search, metadata filters and sorting, and opt-in semantic search.
 - An interactive terminal browser with Markdown previews.
-- Schema validation and collection diagnostics.
+- Schema validation, document references, backlinks and collection diagnostics.
 - JSON input/output and a stdio MCP server.
 - A public Go package for direct collection access.
 

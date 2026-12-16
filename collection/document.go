@@ -386,11 +386,44 @@ func parseDocumentFile(filename string, data []byte, hash string) (*Document, er
 	return doc, nil
 }
 
+// validDocuments separates readable, unique documents from scan diagnostics.
+// Application data can still violate the current schema.
+func validDocuments(entries []storedDocument) ([]*Document, []Diagnostic) {
+	counts := map[string]int{}
+	for _, entry := range entries {
+		if entry.doc != nil && entry.doc.ID != "" {
+			counts[entry.doc.ID]++
+		}
+	}
+	docs := make([]*Document, 0, len(entries))
+	diagnostics := []Diagnostic{}
+	for _, entry := range entries {
+		id := ""
+		if entry.doc != nil {
+			id = entry.doc.ID
+		}
+		if id != "" && counts[id] > 1 {
+			diagnostics = append(diagnostics, Diagnostic{ID: id, Path: path.Clean(entry.filename), Error: fmt.Sprintf("%s %q; resolve the duplicate files", ErrDuplicateID, id)})
+			continue
+		}
+		if entry.err != nil {
+			diagnostics = append(diagnostics, Diagnostic{ID: id, Path: path.Clean(entry.filename), Error: entry.err.Error()})
+			continue
+		}
+		docs = append(docs, entry.doc)
+	}
+	return docs, diagnostics
+}
+
 func readDocument(root *os.Root, id string) (*Document, error) {
 	entries, err := scanDocuments(root)
 	if err != nil {
 		return nil, err
 	}
+	return findDocument(entries, id)
+}
+
+func findDocument(entries []storedDocument, id string) (*Document, error) {
 	var match *storedDocument
 	for i := range entries {
 		entry := &entries[i]

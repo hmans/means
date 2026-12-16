@@ -62,7 +62,9 @@ Mark fields that hold IDs of other documents in the same collection with
 `x-means-ref: true`, for example `parent: {type: string, x-means-ref: true}`, or
 `items: {type: string, x-means-ref: true}` for an array. Define it once under
 `$defs` and reuse it with `$ref`. Writes reject values that are not ID strings;
-`doctor` reports references to missing documents.
+`doctor` reports references to missing documents. Use `means refs <id>` or MCP
+`refs` to inspect outgoing links and backlinks. Check incoming links before
+deleting a document. Deletion does not update other documents.
 
 Optional `app.views` configures experimental named filters and default sort orders for the TUI and
 list/search `--view`. Unknown configuration
