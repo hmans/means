@@ -15,6 +15,8 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
+const idSchema = `{"type":"object","properties":{"id":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_-]*$","maxLength":128,"description":"Stored frontmatter.id, not a filename or path."}},"required":["id"],"additionalProperties":false}`
+
 const dateTimeSchema = `"datetime":{"type":"array","description":"ANDed datetime comparisons against @created_at and @updated_at on documents or literal keys under data (a leading @ is reserved for document timestamps), applied before limits in every mode. Values are RFC 3339 strings with timezone and at most 9 fractional digits (no leap seconds or date-only values). Compare instants across offsets; before/after are exclusive, on_or variants inclusive. Missing, non-string or invalid document values do not match. No schema annotation required; exact filter semantics unchanged.","items":{"type":"object","properties":{"field":{"type":"string","minLength":1},"op":{"type":"string","enum":["before","after","on_or_before","on_or_after"]},"value":{"type":"string"}},"required":["field","op","value"],"additionalProperties":false}}`
 
 const instructions = `This server works with one Markdown collection. Call info
@@ -23,8 +25,9 @@ frontmatter.id (generated and immutable), frontmatter.title (required nonempty
 string), and frontmatter.created_at/updated_at (RFC 3339 UTC, maintained by means;
 legacy documents may lack them). Creation takes title and optional data (default
 {}); do not supply id or timestamps.
-List or search documents to find IDs, then read by ID for full bodies. Search
-matches all query tokens in any order across title/body, ranks with a title boost,
+List or search documents to find IDs, then read by ID for full bodies.
+Use refs to inspect schema-marked outgoing links and backlinks before deleting.
+Search matches all query tokens in any order across title/body, ranks with a title boost,
 and filters frontmatter.data by value. Set literal:true for substring matching.
 List and search accept where, an Expr boolean expression such as
 data.status in ["todo", "in_progress"], ANDed with other filters before limits,
@@ -81,6 +84,7 @@ descriptions and connection instructions after editing collection metadata.`
 
 const startupInstructions = `Call info for the current schema and detailed guidance.
 List or search to find IDs, then read before updating or deleting with its hash.
+Check refs for incoming links before deletion. Delete leaves those links in place.
 Deletion is permanent; a repeated deletion fails. Create and
 update validate frontmatter.data against the current schema. Stored IDs are not
 filenames. Creation is not idempotent; do not retry a successful create.
@@ -219,10 +223,19 @@ func NewWithEmbeddingProgress(path, version string, progress func(string)) (*mcp
 		{
 			name:        "read",
 			description: "Read by stored ID, independent of filename. Returns frontmatter, exact body, and the content hash required for update. Missing and duplicate IDs fail.",
-			schema:      `{"type":"object","properties":{"id":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_-]*$","maxLength":128,"description":"Stored frontmatter.id, not a filename or path."}},"required":["id"],"additionalProperties":false}`,
+			schema:      idSchema,
 			readOnly:    true,
 			run: func(ctx context.Context, c *collection.Collection, args map[string]any) (any, error) {
 				return c.Read(ctx, args["id"].(string))
+			},
+		},
+		{
+			name:        "refs",
+			description: "List direct x-means-ref links by stored ID. Outgoing and incoming entries give the other ID and title and the source field as a JSON Pointer under data. Unresolved targets have unresolved:true instead of a title. Check diagnostics for excluded files. Missing or duplicate requested IDs fail.",
+			schema:      idSchema,
+			readOnly:    true,
+			run: func(ctx context.Context, c *collection.Collection, args map[string]any) (any, error) {
+				return c.Refs(ctx, args["id"].(string))
 			},
 		},
 		{

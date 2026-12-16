@@ -32,7 +32,7 @@ func TestMCPToolsOverStdio(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(tools.Tools) != 9 {
+			if len(tools.Tools) != 10 {
 				t.Fatalf("tools = %v", tools.Tools)
 			}
 			foundSearch := false

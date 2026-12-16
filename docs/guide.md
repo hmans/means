@@ -231,10 +231,36 @@ rejects marked values that are not document ID strings. `doctor` (and therefore
 `schema set`) reports marked IDs that name no document in this collection, with
 the referencing document and a JSON Pointer under `data`, such as
 `/blocked_by/1`. Writes do not check that the target exists, and deleting a
-document can leave references to it, so run `doctor` to find them. References
-are relationships in application data: means does not follow, rewrite, or
-delete them, and they cannot point into nested or other collections. Other JSON
-Schema tools ignore the keyword.
+document can leave references to it. Run `doctor` to find them. Means never
+rewrites or deletes references. Other JSON Schema tools ignore the keyword.
+
+#### Inspect links before deleting a document
+
+Use `means refs <id>` to see which documents a change might affect. Try this
+example from the repository root.
+
+```sh
+means refs wmayv --path ./issues
+means refs wmayv --path ./issues --json
+```
+
+- **Outgoing** rows show the targets of fields in the selected document.
+- **Incoming** rows show the documents that refer to the selected ID.
+- **Field** is a JSON Pointer relative to the source document's `data`.
+  For example, `/blocked_by/0` means the first item in `blocked_by`.
+
+The CLI JSON response and MCP `refs` tool return the requested `id`, `outgoing`,
+`incoming` and `diagnostics`. Links contain `field`, `id` and `title`. If a target
+is missing, malformed or ambiguous, the outgoing link keeps its ID and has
+`unresolved: true` in place of a title. Check diagnostics for malformed files
+and duplicate IDs before relying on the backlinks. The requested ID itself
+must resolve to one readable document.
+
+The scan runs offline within one collection. It uses the same schema annotations
+as `doctor`, ignores Markdown links and shows only direct references. Each array
+position is a separate link. A self-reference appears in both directions.
+No links gives two empty arrays. Deletion requires the usual content hash
+and leaves incoming references untouched.
 
 ### Subdirectories and collection boundaries
 
@@ -1152,7 +1178,7 @@ The client starts and owns the subprocess; there is no network listener or
 managed daemon. Register the command once per collection to give one agent
 multiple collections. Each server advertises its collection identity and the
 Markdown workflow from `MEANS.md` at startup. Call `info` for the current
-schema and guidance. Other tools are `list`, `search`, `read`, `create`,
+schema and guidance. Other tools are `list`, `search`, `read`, `refs`, `create`,
 `update`, `delete`, `schema_set`, and `instructions_set`; they use the same collection behavior as the CLI.
 Embedding maintenance on create/update/delete is automatic. Backfills and forced
 rebuilds use CLI `means embed`; they are not exposed as MCP tools.
