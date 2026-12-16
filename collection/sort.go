@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/big"
-	"reflect"
 	"slices"
 	"strings"
 
@@ -196,7 +195,8 @@ func compareKeyValues(key sortKey, x, y any) int {
 
 func enumIndex(enum []any, value any) int {
 	for i, candidate := range enum {
-		if reflect.DeepEqual(candidate, value) {
+		// Require complete objects and compare numbers by value, as in GroupBy.
+		if matchesFilterValue(value, candidate, true) {
 			return i
 		}
 	}

@@ -1,11 +1,13 @@
 package collection
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"math/big"
+	"reflect"
 	"slices"
 	"strings"
 )
@@ -29,7 +31,10 @@ type GroupResult struct {
 // Groups follow field sort order, with missing and null together at the end.
 func (c *Collection) GroupBy(ctx context.Context, opts SearchOptions, field string) (*GroupResult, error) {
 	keys, err := compileSortKeys([]string{field}, c.schema)
-	if err != nil || keys[0].descending {
+	if err != nil {
+		return nil, fmt.Errorf("invalid group_by field %q: %w", field, err)
+	}
+	if keys[0].descending {
 		return nil, fmt.Errorf("invalid group_by field %q: use id, title, created_at, updated_at or data.FIELD", field)
 	}
 	key := keys[0]
@@ -39,7 +44,7 @@ func (c *Collection) GroupBy(ctx context.Context, opts SearchOptions, field stri
 		value, _ := sortValue(frontmatter, key.path)
 		id := groupKey(value)
 		group := groups[id]
-		if group.Count == 0 {
+		if group.Count == 0 || preferGroupValue(value, group.Value) {
 			group.Value = value
 		}
 		group.Count++
@@ -76,6 +81,17 @@ func (c *Collection) GroupBy(ctx context.Context, opts SearchOptions, field stri
 		out.Groups = append(out.Groups, missing)
 	}
 	return out, nil
+}
+
+// Equivalent numbers can have different spellings, even inside objects.
+// Choose the shortest observed JSON form and break ties by byte order.
+func preferGroupValue(candidate, current any) bool {
+	if reflect.DeepEqual(candidate, current) {
+		return false
+	}
+	a, _ := json.Marshal(candidate) // Document values are JSON-compatible.
+	b, _ := json.Marshal(current)
+	return len(a) < len(b) || (len(a) == len(b) && bytes.Compare(a, b) < 0)
 }
 
 // Use JSON delimiters and quoted strings to keep types distinct. Normalize

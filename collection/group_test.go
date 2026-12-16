@@ -3,6 +3,7 @@ package collection
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -64,5 +65,46 @@ func TestGroupByValues(t *testing.T) {
 	}
 	if result.Count != 16 || !reflect.DeepEqual(result.Groups, want) {
 		t.Fatalf("got %#v, want %#v", result.Groups, want)
+	}
+}
+
+func TestGroupByRepresentatives(t *testing.T) {
+	c, err := Init(t.TempDir(), []byte("true"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Filename order starts with 1.0, relevance order starts with 1.
+	for filename, source := range map[string]string{
+		"a.md": "---\nid: a\ntitle: First\ncreated_at: 2026-01-01T01:00:00+01:00\ndata: {n: 1.0, obj: {nested: [1.0]}}\n---\nNeedle",
+		"b.md": "---\nid: b\ntitle: Needle\ncreated_at: 2026-01-01T00:00:00Z\ndata: {n: 1, obj: {nested: [1]}}\n---\n",
+	} {
+		if err := os.WriteFile(filepath.Join(c.Path(), filename), []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for field, want := range map[string]any{
+		"data.n":   json.Number("1"),
+		"data.obj": map[string]any{"nested": []any{json.Number("1")}},
+	} {
+		for _, query := range []string{"", "needle"} {
+			got, err := c.GroupBy(context.Background(), SearchOptions{Query: query}, field)
+			if err != nil || !reflect.DeepEqual(got.Groups, []Group{{want, 2}}) {
+				t.Errorf("%s query %q: %+v %v", field, query, got, err)
+			}
+		}
+	}
+	got, err := c.GroupBy(context.Background(), SearchOptions{}, "created_at")
+	want := []Group{{"2026-01-01T00:00:00Z", 1}, {"2026-01-01T01:00:00+01:00", 1}}
+	if err != nil || !reflect.DeepEqual(got.Groups, want) {
+		t.Fatalf("timestamps: %+v %v", got, err)
+	}
+}
+
+func TestGroupByWrapsSchemaError(t *testing.T) {
+	c := &Collection{schema: json.RawMessage(`{?`)}
+	_, err := c.GroupBy(context.Background(), SearchOptions{}, "data.key")
+	var syntax *json.SyntaxError
+	if !errors.As(err, &syntax) {
+		t.Fatalf("lost schema error: %v", err)
 	}
 }

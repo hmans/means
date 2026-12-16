@@ -676,8 +676,16 @@ without a direction prefix.
 
 Each document contributes to one group. Missing fields and explicit nulls
 share the last group, shown as `null`. Strings, numbers and booleans stay
-distinct. Equal numbers such as `1` and `1.0` share a group. Arrays and
-objects count as whole values. Array order matters and object key order
+distinct. Equal numbers such as `1` and `1.0` share a group and match the same
+enum entry when sorting. Groups use the enum's spelling if available. Otherwise,
+they use the shortest matching JSON representation in the results, with byte
+order breaking ties.
+
+For `@created_at` and `@updated_at`, groups use the stored timestamp string.
+Different offsets produce separate groups even when they represent the same
+instant. Sorting compares the instants.
+
+Arrays and objects count as whole values. Array order matters and object key order
 does not. A tags array therefore groups documents by the complete tag list.
 
 Text shows a value and count table followed by file diagnostics. JSON adds
