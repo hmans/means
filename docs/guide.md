@@ -727,8 +727,9 @@ means search timeout --sort -@created_at --limit 5
   hits keep their `score`.
 - A `data` field whose schema declares an `enum` sorts by enum position, so
   `enum: [low, normal, high, urgent]` makes `--sort -priority` put `urgent`
-  first. Values outside the enum sort after enum values (before them when
-  descending), using the type order above. Means finds the enum through
+  first. Values outside the enum follow the declared values in both directions.
+  They sort among themselves in the requested direction, using the type order
+  above. Missing and null values come last. Means finds the enum through
   `properties` and local `$ref` pointers; fields described only through
   `allOf`, `anyOf`, `oneOf`, or conditionals sort literally. Declare enums from
   lowest to highest to make ascending order meaningful.

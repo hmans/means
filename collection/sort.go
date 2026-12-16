@@ -105,9 +105,6 @@ func sortHits(hits []SearchHit, keys []sortKey, ranked bool) {
 				return -1
 			}
 			if order := compareKeyValues(key, x, y); order != 0 {
-				if key.descending {
-					return -order
-				}
 				return order
 			}
 		}
@@ -167,21 +164,31 @@ func compareSortValues(x, y any) int {
 // compareKeyValues orders enum values by schema position, before values outside
 // the enum, which use compareSortValues.
 func compareKeyValues(key sortKey, x, y any) int {
+	if key.enum != nil {
+		ix, iy := enumIndex(key.enum, x), enumIndex(key.enum, y)
+		// Direction only affects order within each group.
+		xKnown, yKnown := ix < len(key.enum), iy < len(key.enum)
+		switch {
+		case xKnown && !yKnown:
+			return -1
+		case !xKnown && yKnown:
+			return 1
+		case xKnown:
+			if key.descending {
+				return iy - ix
+			}
+			return ix - iy
+		}
+	}
+	if key.descending {
+		x, y = y, x
+	}
 	if isTimestampField(key.path[0]) {
 		// Compare instants so differing offsets in edited files still order correctly.
 		a, aErr := parseDateTime(fmt.Sprint(x))
 		b, bErr := parseDateTime(fmt.Sprint(y))
 		if aErr == nil && bErr == nil {
 			return a.Compare(b)
-		}
-	}
-	if key.enum != nil {
-		ix, iy := enumIndex(key.enum, x), enumIndex(key.enum, y)
-		if ix != iy {
-			return ix - iy
-		}
-		if ix < len(key.enum) {
-			return 0
 		}
 	}
 	return compareSortValues(x, y)
