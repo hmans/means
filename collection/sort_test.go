@@ -147,6 +147,8 @@ func TestEnumSort(t *testing.T) {
 		"4.md": "---\nid: d\ntitle: D\ndata: {priority: aaa}\n---\n",
 		"5.md": "---\nid: e\ntitle: E\ndata: {priority: normal, meta: {size: 9}}\n---\n",
 		"6.md": "---\nid: f\ntitle: F\ndata: {}\n---\n",
+		"7.md": "---\nid: g\ntitle: G\ndata: {priority: zzz}\n---\n",
+		"8.md": "---\nid: h\ntitle: H\ndata: {priority: null}\n---\n",
 	} {
 		if err := os.WriteFile(filepath.Join(c.Path(), filename), []byte(source), 0o600); err != nil {
 			t.Fatal(err)
@@ -157,12 +159,13 @@ func TestEnumSort(t *testing.T) {
 		ids  []string
 	}{
 		// Enum order through $ref; values outside the enum follow; missing last.
-		{[]string{"data.priority"}, []string{"b", "e", "a", "c", "d", "f"}},
-		{[]string{"-data.priority"}, []string{"d", "c", "a", "e", "b", "f"}},
+		{[]string{"data.priority"}, []string{"b", "e", "a", "c", "d", "g", "f", "h"}},
+		{[]string{"-data.priority"}, []string{"c", "a", "e", "b", "g", "d", "f", "h"}},
 		// Nested properties and non-string enums.
-		{[]string{"data.meta.size"}, []string{"c", "a", "b", "e", "d", "f"}},
+		{[]string{"data.meta.size"}, []string{"c", "a", "b", "e", "d", "f", "g", "h"}},
+		{[]string{"-data.meta.size"}, []string{"b", "a", "c", "e", "d", "f", "g", "h"}},
 		// Combinators are not followed: literal order.
-		{[]string{"data.combined"}, []string{"b", "a", "c", "d", "e", "f"}},
+		{[]string{"data.combined"}, []string{"b", "a", "c", "d", "e", "f", "g", "h"}},
 	} {
 		t.Run(strings.Join(tc.sort, ","), func(t *testing.T) {
 			if ids, _ := listIDs(t, c, ListOptions{Sort: tc.sort}); !reflect.DeepEqual(ids, tc.ids) {
