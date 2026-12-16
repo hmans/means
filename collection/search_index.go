@@ -240,6 +240,10 @@ pages:
 			} else if !ok {
 				continue
 			}
+			if opts.count != nil {
+				opts.count.Count++
+				continue
+			}
 			hit := SearchHit{ID: doc.ID, Frontmatter: doc.Frontmatter}
 			if opts.WithBody {
 				hit.Body = &doc.Body

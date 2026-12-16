@@ -33,15 +33,18 @@ mixed types order booleans, numbers, strings, arrays, objects; ID breaks ties.
 Fields with a schema enum sort in enum order (other values follow).
 Offset skips valid matching documents; both values must be zero or greater.
 Filter values can be strings or JSON; quote shell arguments containing JSON.
---json includes metadata; --with-body adds bodies. Malformed documents and duplicate
+--count prints the total after filters and before pagination. Diagnostics go to
+stderr. With --json it returns only count and diagnostics. Zero matches succeed.
+Without --count, --json includes metadata; --with-body adds bodies. Malformed documents and duplicate
 IDs appear in diagnostics regardless of offset or limit.
 Use doctor for schema validation. View a result with show <id>.
-JSON returns documents, diagnostics, has_more; hashes are omitted. has_more means
+Standard JSON returns documents, diagnostics, has_more; hashes are omitted. has_more means
 valid matches remain after this page. Each call scans current files; changes between
 calls can shift pages. Per-document diagnostics still exit 0; collection-level
 errors exit 1. Nested MEANS.md directories
 are separate collections; hidden paths and symlinks are ignored.`,
-		Example: `  means list --path ./memory --json
+		Example: `  means list --view "Open work" --path ./issues --count
+  means list --path ./memory --json
   means list --path ./memory --offset 20 --limit 20 --json
   means list --path ./memory --limit 0 --json
   means list --path ./issues --where 'data.status in ["todo", "in_progress"]' --json
@@ -70,6 +73,9 @@ are separate collections; hidden paths and symlinks are ignored.`,
 			columns, err := filters.tableColumns(c, false)
 			if err != nil {
 				return err
+			}
+			if filters.count {
+				return opts.writeCount(cmd, c, parsed)
 			}
 			result, err := c.List(cmd.Context(), collection.ListOptions{Filter: parsed.Filter, DateTime: parsed.DateTime, Where: parsed.Where, View: parsed.View, Sort: parsed.Sort, Offset: offset, Limit: limit, WithBody: withBody})
 			if err != nil {

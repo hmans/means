@@ -16,9 +16,11 @@ type filterFlags struct {
 	view     string
 	sort     []string
 	columns  []string
+	count    bool
 }
 
 func (f *filterFlags) bind(cmd *cobra.Command) {
+	cmd.Flags().BoolVar(&f.count, "count", false, "Count all matches before pagination and omit documents")
 	cmd.Flags().StringArrayVar(&f.exact, "filter", nil, "Match a data field as KEY=VALUE (repeatable; values may be JSON)")
 	cmd.Flags().StringVar(&f.view, "view", "", "Apply the filter, default sort and table columns of a MEANS.md app.views entry by exact title (see info --json)")
 	cmd.Flags().StringVar(&f.where, "where", "", "Match an Expr boolean expression over id, title, created_at, updated_at, body, data, and now()")

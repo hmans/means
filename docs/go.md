@@ -163,6 +163,11 @@ Both methods return per-document `Diagnostics` separately from fatal errors and 
 diagnosed even outside a requested list page. Full-text search updates disposable
 caches under `.means/`; it needs write access there.
 
+Use `issues.Count(ctx, collection.SearchOptions{View: "Open work"})` for the
+total before pagination. Supply `Query` and other search options to count
+search matches, including any semantic score threshold. Check both `Count`
+and `Diagnostics` on the returned `CountResult`.
+
 Creation, validation, updates, and list/search filters accept JSON-compatible Go
 values such as `int` and `[]string`. Public operations normalize them to the same
 representation used by stored documents. `MatchesFilter` is a lower-level helper:

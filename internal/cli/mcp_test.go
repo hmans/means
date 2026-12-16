@@ -166,6 +166,16 @@ func TestMCPToolsOverStdio(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(path, "broken.md"), []byte("no frontmatter"), 0o644); err != nil {
 				t.Fatal(err)
 			}
+			for name, args := range map[string]string{
+				"list":   `{"count":true,"limit":1,"offset":99,"where":"title == 'Another document'"}`,
+				"search": `{"count":true,"query":"another","limit":1}`,
+			} {
+				counted := call(name, args, false)
+				if len(counted) != 2 || counted["count"] != json.Number("20") || len(counted["diagnostics"].([]any)) != 1 {
+					t.Fatalf("%s count: %v", name, counted)
+				}
+				call(name, `{"count":"true"}`, true)
+			}
 			listed = call("list", `{"limit":0}`, false)
 			if len(listed["documents"].([]any)) != 21 || listed["has_more"] != false || len(listed["diagnostics"].([]any)) != 1 {
 				t.Fatalf("unlimited list: %v", listed)
