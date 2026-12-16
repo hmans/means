@@ -38,7 +38,7 @@ type tuiGeometry struct {
 }
 
 func (m *tuiModel) geometry() tuiGeometry {
-	g := tuiGeometry{split: m.width >= 90, small: m.width < 32 || m.height < 12}
+	g := tuiGeometry{split: m.width >= 90 && len(m.trail) == 0, small: m.width < 32 || m.height < 12}
 	x, y := 1, 0
 	const buttonHeight = 1
 	buttons := []struct{ label, hint, key string }{
@@ -46,6 +46,9 @@ func (m *tuiModel) geometry() tuiGeometry {
 	}
 	if m.app != nil && len(m.app.Views) > 0 {
 		buttons = append(buttons, struct{ label, hint, key string }{"Views", "v", "v"})
+	}
+	if len(m.docs) > 0 || len(m.trail) > 0 {
+		buttons = append(buttons, struct{ label, hint, key string }{"Links", "l", "l"})
 	}
 	if len(m.filters) > 0 || m.query != "" || (m.mode == "search" && m.input != "") {
 		buttons = append(buttons, struct{ label, hint, key string }{"Clear", "x", "x"})
@@ -435,10 +438,14 @@ func (m *tuiModel) previewPanes(g tuiGeometry, focused bool) []string {
 	}
 	if g.content.h > 0 {
 		content := m.preview[min(m.offset, len(m.preview)):]
-		if len(m.docs) == 0 {
+		if m.previewHit.ID == "" {
 			content = []string{"Select a document to read it here."}
 		}
-		rows = append(rows, tuiPane(g.content, "Content", content, focused && !m.dataFocus, tuiPosition(m.offset, max(1, g.content.h-2), len(m.preview)))...)
+		title := "Content"
+		if len(m.trail) > 0 {
+			title = "Linked document · Esc back"
+		}
+		rows = append(rows, tuiPane(g.content, title, content, focused && !m.dataFocus, tuiPosition(m.offset, max(1, g.content.h-2), len(m.preview)))...)
 	}
 	return rows
 }
@@ -457,6 +464,9 @@ func (m *tuiModel) View() tea.View {
 		if m.picking() && m.mode != "views" {
 			query = m.pickerQuery
 			searchTitle = "Find a field"
+			if m.mode == "links" {
+				searchTitle = "Find a link"
+			}
 			if m.mode == "values" {
 				searchTitle = "Find a value"
 			}
@@ -508,7 +518,7 @@ func (m *tuiModel) View() tea.View {
 		help := " Wheel scroll · ↑↓ move"
 		var body []string
 		switch m.mode {
-		case "fields", "values":
+		case "fields", "values", "links":
 			title := "Filter / choose a field"
 			field := m.field
 			if m.mode == "fields" && len(m.choices) > 0 {
@@ -517,7 +527,9 @@ func (m *tuiModel) View() tea.View {
 			if m.mode == "values" {
 				title = "Filter / " + m.fieldLabel(m.field)
 			}
-			if description := m.fields[field].description; description != "" {
+			if m.mode == "links" {
+				title = "Links / " + m.previewHit.ID
+			} else if description := m.fields[field].description; description != "" {
 				frame[g.body.y-1] = tuiMuted.Render(" " + terminalCell(description))
 			}
 			var lines []string
@@ -526,12 +538,17 @@ func (m *tuiModel) View() tea.View {
 			}
 			if len(lines) == 0 {
 				lines = []string{"No data fields in this collection."}
-				if m.pickerQuery != "" {
+				if m.mode == "links" && len(m.allChoices) == 0 {
+					lines = []string{m.linkStatus}
+				} else if m.pickerQuery != "" {
 					lines = []string{"No matching choices. Backspace or Ctrl+U to clear."}
 				}
 			}
 			body = tuiPane(g.body, title, lines, true, tuiPosition(m.choiceTop, m.pageHeight(), len(m.choices)))
 			help = " Type to find · ↑↓ · Enter chooses"
+			if m.mode == "links" {
+				help = " ↑↓ select · Enter follows · Esc back"
+			}
 		case "diagnostics":
 			lines := m.diagnosticLines()
 			total := len(lines)
@@ -542,6 +559,11 @@ func (m *tuiModel) View() tea.View {
 			body = tuiPane(g.body, fmt.Sprintf("Diagnostics / %d", len(m.diagnostics)+len(m.viewErrors)), lines, true, tuiPosition(m.offset, m.pageHeight(), total))
 			help = " Wheel or ↑↓ to scroll"
 		default:
+			if len(m.trail) > 0 {
+				body = m.previewPanes(g, true)
+				help = " Linked document · l links · Esc back"
+				break
+			}
 			var lines []string
 			view := m.currentView()
 			hovered := m.hoveredDocument()
@@ -598,7 +620,11 @@ func (m *tuiModel) View() tea.View {
 			if b.toolbar {
 				style = tuiButtonStyle
 			}
-			active := (b.key == "/" && m.mode == "search") || (b.key == "f" && (m.mode == "fields" || m.mode == "values")) || (b.key == "d" && m.mode == "diagnostics") || (b.key == "v" && (m.mode == "views" || m.view != ""))
+			active := (b.key == "l" && m.mode == "links") ||
+				(b.key == "/" && m.mode == "search") ||
+				(b.key == "f" && (m.mode == "fields" || m.mode == "values")) ||
+				(b.key == "d" && m.mode == "diagnostics") ||
+				(b.key == "v" && (m.mode == "views" || m.view != ""))
 			if active {
 				style = style.Foreground(lipgloss.Color("231")).Background(lipgloss.Color("24"))
 			}

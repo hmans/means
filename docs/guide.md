@@ -422,13 +422,27 @@ Back restores the previous query. Browsing actions remain available from the key
 | Page Up/Page Down, Home/End | Move within the focused list or panel |
 | / | Filter title/body text immediately while typing; Enter keeps the search |
 | f | Choose a top-level data field, then a schema or stored value |
+| l | Show outgoing links and incoming backlinks for the selected document |
 | v | Choose a collection-defined view (type to find, Enter to select) |
 | x | Clear all data filters and the text search |
 | r | Reload documents and collection configuration from disk |
 | d | Open or close diagnostics; Up/Down scrolls them |
-| Esc | Cancel the current input or picker, return to the list, or leave the active view when browsing documents |
+| Esc | Cancel input, close a picker, go back one linked document, or leave the active view |
 | q | Quit outside search and pickers |
 | Ctrl+C or Ctrl+D | Quit immediately |
+
+Press `l` (lowercase L) or click **Links** to open a searchable list of
+[direct references](#inspect-links-before-deleting-a-document). Each row shows
+the direction, the other document's ID, the source field and the other title
+when available. Type to filter the rows. Unresolved targets stay visible and
+cannot be opened. The picker uses the same offline scan as `means refs`.
+
+Press Enter or click a link to read the document, even if it is outside your
+current view or filters. Tab switches between Data and Content. Press `l`
+again to follow another link. Esc closes the picker or goes back one step.
+Returning to the list restores your selection, filters, search and view.
+Starting a new search, changing filters or views, or opening diagnostics
+leaves linked previews.
 
 The field picker includes the schema's direct top-level `properties`, even in an
 empty collection, plus fields found in stored documents. Property `title` and

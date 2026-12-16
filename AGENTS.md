@@ -42,6 +42,8 @@ following its [workflow](issues/MEANS.md).
   missing targets. Writes do not check existence; means never rewrites references.
   CLI and MCP refs and Collection.Refs show direct outgoing and incoming links
   with data-relative JSON Pointers, unresolved targets and scan diagnostics.
+  The TUI Links picker (l) follows resolved references across filters. Esc
+  returns one step and leaves the original list, view and filters intact.
   No Markdown link parsing or automatic changes on delete.
 - Means owns the top-level frontmatter fields: id (generated, immutable), title
   (required nonempty string), data (application object), and the timestamps
