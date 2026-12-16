@@ -2,4 +2,4 @@
 type: fix
 ---
 
-For schemas with `anyOf`, `refs`, the TUI and `doctor` now include links from every matching branch and ignore failed branches. Each field appears once, even if several branches mark it as a reference.
+`refs`, the TUI and `doctor` now use all matching `anyOf` branches and the single matching `oneOf` branch. For conditional schemas, only the selected `then` or `else` branch contributes links. Markers in the `if` condition no longer create links. Each field appears once.

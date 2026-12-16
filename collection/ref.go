@@ -64,8 +64,8 @@ func refVocabulary(scan *refScan, uses *bool) (*jsonschema.Vocabulary, error) {
 		URL:    url,
 		Schema: schema,
 		Compile: func(ctx *jsonschema.CompilerContext, object map[string]any) (jsonschema.SchemaExt, error) {
-			if scan != nil && object["anyOf"] != nil {
-				scan.alternatives = append(scan.alternatives, ctx.Enqueue(nil))
+			if scan != nil && (object["anyOf"] != nil || object["oneOf"] != nil || object["if"] != nil) {
+				scan.schemas = append(scan.schemas, ctx.Enqueue(nil))
 			}
 			if enabled, _ := object[RefKeyword].(bool); !enabled {
 				return nil, nil
@@ -100,30 +100,62 @@ func compileSchema(location string, doc any, scan *refScan) (*jsonschema.Schema,
 }
 
 type refScan struct {
-	found        []reference
-	alternatives []*jsonschema.Schema
+	found   []reference
+	schemas []*jsonschema.Schema
 }
 
-type refAnyOf struct {
-	scan     *refScan
-	branches []*jsonschema.Schema
+type refAlternatives struct {
+	scan      *refScan
+	branches  []*jsonschema.Schema
+	exclusive bool
 }
 
-// The default anyOf validator can stop at the first match. For reference
-// discovery we need every match, and must discard links from failed branches.
-func (a *refAnyOf) Validate(ctx *jsonschema.ValidatorContext, v any) {
-	matched := false
-	for _, branch := range a.branches {
-		start := len(a.scan.found)
+// anyOf must collect every match, even when the first branch succeeds.
+// oneOf must discard all its links if a second branch also succeeds.
+func (a *refAlternatives) Validate(ctx *jsonschema.ValidatorContext, v any) {
+	start := len(a.scan.found)
+	matched := -1
+	for i, branch := range a.branches {
+		before := len(a.scan.found)
 		if ctx.Validate(branch, v, nil) != nil {
+			a.scan.found = a.scan.found[:before]
+			continue
+		}
+		if a.exclusive && matched != -1 {
 			a.scan.found = a.scan.found[:start]
+			ctx.AddError(&kind.OneOf{Subschemas: []int{matched, i}})
+			return
+		}
+		matched = i
+	}
+	if matched == -1 {
+		// A surrounding branch must see the failure too.
+		if a.exclusive {
+			ctx.AddError(&kind.OneOf{})
 		} else {
-			matched = true
+			ctx.AddError(&kind.AnyOf{})
 		}
 	}
-	if !matched {
-		// A surrounding branch must see the failure too.
-		ctx.AddError(&kind.AnyOf{})
+}
+
+type refConditional struct {
+	scan                              *refScan
+	condition, thenBranch, elseBranch *jsonschema.Schema
+}
+
+func (c *refConditional) Validate(ctx *jsonschema.ValidatorContext, v any) {
+	// The condition only selects a branch. Its references never count.
+	start := len(c.scan.found)
+	branch := c.thenBranch
+	if ctx.Validate(c.condition, v, nil) != nil {
+		branch = c.elseBranch
+	}
+	c.scan.found = c.scan.found[:start]
+	if branch != nil {
+		if err := ctx.Validate(branch, v, nil); err != nil {
+			c.scan.found = c.scan.found[:start]
+			ctx.AddErr(err)
+		}
 	}
 }
 
@@ -144,10 +176,20 @@ func (c *Collection) references() (func(map[string]any) []reference, error) {
 		return nil, err
 	}
 	// Keep the normal validator and its detailed validation errors unchanged.
-	for _, schema := range scan.alternatives {
+	for _, schema := range scan.schemas {
 		if len(schema.AnyOf) > 0 {
-			schema.Extensions = append(schema.Extensions, &refAnyOf{scan: &scan, branches: schema.AnyOf})
+			schema.Extensions = append(schema.Extensions, &refAlternatives{scan: &scan, branches: schema.AnyOf})
 			schema.AnyOf = nil
+		}
+		if len(schema.OneOf) > 0 {
+			schema.Extensions = append(schema.Extensions, &refAlternatives{scan: &scan, branches: schema.OneOf, exclusive: true})
+			schema.OneOf = nil
+		}
+		if schema.If != nil {
+			schema.Extensions = append(schema.Extensions, &refConditional{
+				scan: &scan, condition: schema.If, thenBranch: schema.Then, elseBranch: schema.Else,
+			})
+			schema.If, schema.Then, schema.Else = nil, nil, nil
 		}
 	}
 	return func(data map[string]any) []reference {
