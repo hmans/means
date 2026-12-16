@@ -27,6 +27,12 @@ Run embed to refresh vectors. --min-score applies only to semantic search.
 Combine --filter KEY=VALUE, RFC 3339 datetime flags, --view, and --where with AND
 before --limit. --view TITLE applies a MEANS.md app.views filter and default order
 by exact title. --sort overrides the view order. Unknown titles fail and list available views (info --json shows them).
+Text tables default to ID and title. When a view specifies columns, the CLI
+prepends ID if the view omits it.
+--columns KEY[,KEY...] replaces all columns, including ID. Use data paths
+(dots nest) or @id, @title, @created_at, @updated_at. Repeat the flag or
+quote lists with spaces, as in --columns "@title, status".
+Semantic tables always include SCORE. Column selection leaves JSON unchanged.
 Omit the query to filter only by data. Default limit is 20; 0 returns all.
 --sort KEY[,KEY...] (data fields, @id, @title, @created_at, @updated_at) replaces relevance
 or filename order before --limit, after --min-score; ties keep relevance order for
@@ -52,6 +58,7 @@ and reports failing documents). See docs/guide.md for the language reference.`,
   means search --after @created_at=2026-10-01T00:00:00Z --before @created_at=2026-11-01T00:00:00Z --json
   means search memory --filter 'tags=["important"]' --limit 0 --json
   means search timeout --view "Open work" --path ./issues
+  means search schema --path ./issues --columns @title,status,@updated_at
   means search timeout --sort -@created_at --path ./memory
   means search --where 'created_at != nil and date(created_at) > now() - duration("168h")' --json`,
 		Args: cobra.MaximumNArgs(1),
@@ -77,6 +84,10 @@ and reports failing documents). See docs/guide.md for the language reference.`,
 			}
 			options.Query, options.Limit, options.WithBody = query, limit, withBody
 			options.Literal, options.Semantic, options.MinScore = literal, semantic, threshold
+			columns, err := filters.tableColumns(c, semantic)
+			if err != nil {
+				return err
+			}
 			result, err := c.Search(cmd.Context(), options)
 			if err != nil {
 				return err
@@ -84,19 +95,12 @@ and reports failing documents). See docs/guide.md for the language reference.`,
 			if opts.json {
 				return opts.write(cmd.OutOrStdout(), result, "")
 			}
-			var rows [][]string
+			rows := make([][]string, 0, len(result.Documents))
 			for _, doc := range result.Documents {
-				row := []string{doc.ID}
-				if semantic {
-					row = append(row, fmt.Sprintf("%.3f", *doc.Score))
-				}
-				rows = append(rows, append(row, terminalCell(doc.Frontmatter["title"].(string))))
+				rows = append(rows, columns.row(doc.Frontmatter, doc.Score))
 			}
-			headers := []string{"ID", "TITLE"}
-			if semantic {
-				headers = []string{"ID", "SCORE", "TITLE"}
-			}
-			return writeTerminal(cmd.OutOrStdout(), documentTable(cmd.OutOrStdout(), rows, result.Diagnostics, result.HasMore, "matches", headers...))
+			w := cmd.OutOrStdout()
+			return writeTerminal(w, documentTable(w, rows, result.Diagnostics, result.HasMore, "matches", columns.headers...))
 		},
 	}
 	cmd.Flags().IntVar(&limit, "limit", 20, "Maximum matching documents; 0 returns all")

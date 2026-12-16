@@ -201,3 +201,17 @@ func TestShowProseWrapAndBulletColor(t *testing.T) {
 		}
 	}
 }
+
+func TestTableColumnsAtWidthBoundary(t *testing.T) {
+	var out bytes.Buffer
+	for _, n := range []int{47, 48} {
+		// The cells and padding use 79 or 80 columns before side borders.
+		rows := [][]string{{strings.Repeat("x", n), "done", "2026-10-22T07:41:53Z"}}
+		text := ansi.Strip(documentTable(&out, rows, nil, false, "matches", "TITLE", "STATUS", "UPDATED_AT"))
+		for _, line := range strings.Split(strings.TrimSpace(text), "\n") {
+			if ansi.StringWidth(line) > 80 || strings.TrimRight(line, "╮┤│╯") == line {
+				t.Fatalf("clipped table: %s", text)
+			}
+		}
+	}
+}

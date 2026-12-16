@@ -56,6 +56,14 @@ func TestSemanticThresholdCLI(t *testing.T) {
 	if !strings.Contains(out.String(), "SCORE") || !strings.Contains(out.String(), "0.000") || !strings.Contains(out.String(), "document") {
 		t.Fatal(out.String())
 	}
+	out.Reset()
+	if err := Execute([]string{"search", "query", "--semantic", "--min-score", "0", "--path", c.Path(), "--columns", "@title,score"}, nil, &out, &stderr, "test"); err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Join(strings.Fields(out.String()), " ")
+	if !strings.Contains(text, "SCORE TITLE DATA.SCORE") || !strings.Contains(text, "0.000 document —") {
+		t.Fatal(out.String())
+	}
 	for _, args := range [][]string{
 		{"--min-score", "0"}, {"--semantic", "--min-score", "NaN"}, {"--semantic", "--min-score", "+Inf"}, {"--semantic", "--min-score", "1.1"},
 	} {

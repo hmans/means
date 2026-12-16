@@ -13,12 +13,17 @@ func newListCommand(opts *options) *cobra.Command {
 	var filters filterFlags
 	cmd := &cobra.Command{
 		Use:   "list",
-		Short: "List document IDs and titles, or metadata as JSON",
+		Short: "List documents in a table or return metadata as JSON",
 		Long: `List documents in filename order. Use --filter KEY=VALUE to select application
 data, datetime flags to compare RFC 3339 timestamps, or --where for an Expr
 expression (same language as MEANS.md views). --view TITLE applies a MEANS.md
 app.views filter and default order by exact title. --sort overrides the view order.
-Columns stay TUI-only. See info --json for available views.
+Text tables default to ID and title. When a view specifies columns, the CLI
+prepends ID if the view omits it. See info --json for views.
+--columns KEY[,KEY...] replaces all columns, including ID. Use data paths
+(dots nest) or @id, @title, @created_at, @updated_at. Repeat the flag or
+quote lists with spaces, as in --columns "@title, status".
+Missing and null values show as a dash. Column selection leaves JSON unchanged.
 Filters combine with AND
 before --offset (default 0) and --limit (default 20; 0 means all remaining).
 --sort KEY[,KEY...] orders by data fields (dots nest) or document fields
@@ -41,6 +46,7 @@ are separate collections; hidden paths and symlinks are ignored.`,
   means list --path ./memory --limit 0 --json
   means list --path ./issues --where 'data.status in ["todo", "in_progress"]' --json
   means list --path ./issues --view "Open work" --json
+  means list --path ./issues --view "Open work" --columns @id,@title,status,priority
   means list --path ./issues --sort status,-@updated_at,@title`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -61,6 +67,10 @@ are separate collections; hidden paths and symlinks are ignored.`,
 			if err != nil {
 				return err
 			}
+			columns, err := filters.tableColumns(c, false)
+			if err != nil {
+				return err
+			}
 			result, err := c.List(cmd.Context(), collection.ListOptions{Filter: parsed.Filter, DateTime: parsed.DateTime, Where: parsed.Where, View: parsed.View, Sort: parsed.Sort, Offset: offset, Limit: limit, WithBody: withBody})
 			if err != nil {
 				return err
@@ -68,11 +78,12 @@ are separate collections; hidden paths and symlinks are ignored.`,
 			if opts.json {
 				return opts.write(cmd.OutOrStdout(), result, "")
 			}
-			var rows [][]string
+			rows := make([][]string, 0, len(result.Documents))
 			for _, doc := range result.Documents {
-				rows = append(rows, []string{doc.ID, terminalCell(doc.Frontmatter["title"].(string))})
+				rows = append(rows, columns.row(doc.Frontmatter, nil))
 			}
-			return writeTerminal(cmd.OutOrStdout(), documentTable(cmd.OutOrStdout(), rows, result.Diagnostics, result.HasMore, "documents"))
+			w := cmd.OutOrStdout()
+			return writeTerminal(w, documentTable(w, rows, result.Diagnostics, result.HasMore, "documents", columns.headers...))
 		},
 	}
 	cmd.Flags().IntVar(&limit, "limit", 20, "Maximum documents to return; 0 returns all remaining matches")

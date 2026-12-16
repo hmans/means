@@ -153,7 +153,7 @@ func tuiAppRow(doc collection.SearchHit, columns []string, selected, hovered boo
 		}
 		text := "—"
 		if value != nil {
-			text = tuiValueLabel(value)
+			text = valueLabel(value)
 		}
 		space := remaining * units / weight
 		remaining, weight = remaining-space, weight-units

@@ -558,7 +558,7 @@ An explicit nonempty `--sort` or MCP `sort` replaces the entire view order.
 Omit `sort` or use `[]` to keep the usual order. Invalid or duplicate keys
 prevent the collection from loading.
 
-Omitted filters match all documents. Omitted columns default to `[title]`.
+Omitted filters match all documents. The TUI defaults to `[title]` when columns are omitted.
 Columns accept `id`, `title`, `created_at`, `updated_at`, or `data.FIELD` for a direct data key, with missing
 or null values shown as a dash. View names must be unique; **All documents** is
 reserved. The prototype accepts up to 32 views and six columns per view, limits
@@ -600,8 +600,32 @@ The view filter is ANDed with `--where`, `--filter`, datetime flags, and the tex
 query before sorting, offset, limit, and `has_more`, in every search mode. It
 follows [`--where`](#expression-filters) rules, not the TUI's: an invalid filter
 or a runtime error on any candidate fails the whole call instead of disabling the
-view or skipping the document. `columns` are TUI-only; CLI tables and JSON output
-are unchanged. **All documents** is not a configured view; omit `--view` instead.
+view or skipping the document. Omit `--view` to see **All documents**.
+
+#### Table columns
+
+The CLI uses the selected view's `columns` in order. If the view omits `id`,
+the CLI adds it at the start so you can use the ID with `show`, `set` or `refs`.
+Without a view or with empty columns, tables show ID and title.
+
+Use `--columns` to replace the entire selection, including the ID. Separate
+fields with commas or repeat the flag. Quote the list if it contains spaces,
+as in `--columns "@title, status"`.
+
+```sh
+means list --path ./issues --view "Open work" --columns @id,@title,status,priority
+means search schema --path ./issues --columns @title --columns status,@updated_at
+```
+
+Use `@id`, `@title`, `@created_at` and `@updated_at` for document fields.
+Bare names select data fields. As with `--sort`, dots in `--columns owner.name`
+select a nested value. A configured view column `data.owner.name` still selects
+the literal key `owner.name` directly under `data`, as in the TUI.
+
+Missing and null values appear as `—`. Arrays and objects use compact JSON.
+Semantic searches keep the score after a leading ID or before the first column.
+Column selection affects only text tables. CLI JSON and MCP results retain
+the full metadata.
 
 ## Finding and updating documents
 
@@ -613,7 +637,7 @@ means show <id> --path ./memory --json
 means show <id> --path ./memory
 ```
 
-Without `--json`, `list` and `search` show colored tables of ID and title, followed
+Without `--json`, `list` and `search` show [tables](#table-columns) followed
 by diagnostics and limit notices. Tables wrap to the terminal width (80 columns
 when piped). Piped output and `NO_COLOR` disable terminal styling. Use `--json`
 for complete metadata and search excerpts.

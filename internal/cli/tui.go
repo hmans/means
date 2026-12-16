@@ -691,7 +691,7 @@ func (m *tuiModel) openFields() {
 	for _, key := range keys {
 		label := m.fieldLabel(key)
 		if value, ok := m.filters[key]; ok {
-			label += " " + m.filterOperator(key) + " " + tuiValueLabel(value)
+			label += " " + m.filterOperator(key) + " " + valueLabel(value)
 		}
 		m.choices = append(m.choices, tuiChoice{label: label, value: key})
 	}
@@ -738,7 +738,7 @@ func (m *tuiModel) openValues() {
 		}
 	}
 	sort.SliceStable(stored, func(i, j int) bool {
-		return tuiJSON(stored[i].value) < tuiJSON(stored[j].value)
+		return valueJSON(stored[i].value) < valueJSON(stored[j].value)
 	})
 	appendChoice := func(choice tuiChoice, observed bool) {
 		for _, existing := range m.choices[1:] {
@@ -746,7 +746,7 @@ func (m *tuiModel) openValues() {
 				return
 			}
 		}
-		choice.label = tuiValueLabel(choice.value)
+		choice.label = valueLabel(choice.value)
 		if text, ok := choice.value.(string); ok && choice.contains {
 			count := counts[text]
 			choice.count = &count
@@ -857,20 +857,6 @@ func (m *tuiModel) fieldLabel(key string) string {
 		return title + " (" + key + ")"
 	}
 	return key
-}
-
-func tuiJSON(value any) string {
-	data, _ := json.Marshal(value) // Collection data is already JSON-compatible.
-	return string(data)
-}
-
-// Ordinary strings read as labels. Retain JSON notation for empty strings,
-// significant whitespace, and strings that could be mistaken for typed values.
-func tuiValueLabel(value any) string {
-	if text, ok := value.(string); ok && text != "" && terminalCell(text) == text && !json.Valid([]byte(text)) {
-		return text
-	}
-	return tuiJSON(value)
 }
 
 func (m *tuiModel) diagnosticLines() []string {

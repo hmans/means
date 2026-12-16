@@ -66,8 +66,9 @@ Mark fields that hold IDs of other documents in the same collection with
 `refs` to inspect outgoing links and backlinks. Check incoming links before
 deleting a document. Deletion does not update other documents.
 
-Optional `app.views` configures experimental named filters and default sort orders for the TUI and
-list/search `--view`. Unknown configuration
+Optional `app.views` configures named filters, default sort orders and table
+columns for the TUI and list/search `--view`. CLI `--columns` overrides the
+table layout. JSON always includes full metadata. Unknown configuration
 fields are rejected. Embedding settings and credentials belong in machine-local
 configuration and the environment, never in `MEANS.md`.
 
